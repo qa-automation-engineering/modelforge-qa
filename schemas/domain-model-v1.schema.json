@@ -1,0 +1,486 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:modelforge:domain:1",
+  "title": "ModelForge Domain Model v1 — specification schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "description",
+    "bounds",
+    "variables",
+    "entities",
+    "operations",
+    "constraints",
+    "invariants",
+    "goals",
+    "coverage"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxEntities",
+        "maxSteps",
+        "maxStates"
+      ],
+      "properties": {
+        "maxEntities": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "maxStates": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        }
+      }
+    },
+    "variables": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 100,
+      "additionalProperties": {
+        "$ref": "#/$defs/value"
+      }
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "maxInstances",
+          "fields"
+        ],
+        "properties": {
+          "maxInstances": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "fields": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "parameters",
+          "precondition",
+          "outcomes",
+          "reads",
+          "writes",
+          "bindingId",
+          "idempotency"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "type",
+                "values"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "BOOLEAN",
+                    "ENUM",
+                    "INTEGER",
+                    "DECIMAL",
+                    "STRING",
+                    "ENTITY_REF"
+                  ]
+                },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "uniqueItems": true
+                },
+                "scale": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 18
+                },
+                "entityType": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "precondition": {
+            "$ref": "#/$defs/expr"
+          },
+          "outcomes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "guard",
+                "effects",
+                "result",
+                "events"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                },
+                "guard": {
+                  "$ref": "#/$defs/expr"
+                },
+                "effects": {
+                  "type": "object",
+                  "propertyNames": {
+                    "pattern": "^/"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/expr"
+                  }
+                },
+                "result": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/$defs/expr"
+                  }
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+                  },
+                  "maxItems": 100
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "bindingId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "idempotency": {
+            "type": "object",
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "enum": [
+                  "NONE",
+                  "STATE",
+                  "REQUEST_KEY"
+                ]
+              },
+              "keyParameter": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/expr"
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "expression",
+          "oracleBindingId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "expression": {
+            "$ref": "#/$defs/expr"
+          },
+          "oracleBindingId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "predicate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "predicate": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "metrics",
+        "historyDepth"
+      ],
+      "properties": {
+        "metrics": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "STATES",
+              "TRANSITIONS",
+              "OUTCOMES",
+              "TRANSITION_PAIRS",
+              "PARAMETER_CLASSES",
+              "GOALS",
+              "ORACLES"
+            ]
+          }
+        },
+        "historyDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "literal"
+          ],
+          "properties": {
+            "literal": {}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "var"
+          ],
+          "properties": {
+            "var": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "param"
+          ],
+          "properties": {
+            "param": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "le",
+                "lt",
+                "ge",
+                "gt",
+                "add",
+                "sub",
+                "mul",
+                "and",
+                "or",
+                "not",
+                "implies",
+                "count",
+                "sum",
+                "unique",
+                "contains",
+                "before",
+                "in"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "type",
+        "initial"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "BOOLEAN",
+            "ENUM",
+            "INTEGER",
+            "DECIMAL",
+            "STRING",
+            "ARRAY",
+            "RECORD",
+            "ENTITY_REF"
+          ]
+        },
+        "initial": {},
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "items": {
+          "$ref": "#/$defs/value"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "entityType": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "alphabet": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "description": "Structural schema. Semantic typing, finite-domain validation, entity lifecycle and effect/path safety are mandatory additional compiler checks specified in the technical assignment."
+}

@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "modelId": "orders-single",
+  "modelDigest": "2db1ee860581dd0e2a4834f937ebbb82dc0237203373fe28b39e2f50af98487e",
+  "targetProfile": "fixture-v1",
+  "fixture": "orders",
+  "operations": {
+    "create": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "op": "CREATE",
+            "args": {
+              "units": {
+                "$mf": "param",
+                "name": "units"
+              },
+              "price": {
+                "$mf": "param",
+                "name": "price"
+              }
+            },
+            "required": false
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "op": "SNAPSHOT",
+            "args": {
+              "id": {
+                "$mf": "capture",
+                "name": "order"
+              }
+            },
+            "required": false
+          }
+        }
+      ],
+      "captures": {
+        "order": {
+          "step": "action",
+          "field": "id"
+        }
+      },
+      "normalization": [
+        {
+          "step": "action",
+          "suffix": "http",
+          "rules": [
+            {
+              "path": "/body/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        },
+        {
+          "step": "snapshot",
+          "suffix": "aggregate",
+          "rules": [
+            {
+              "path": "/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "confirm": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "op": "CONFIRM",
+            "args": {
+              "id": {
+                "$mf": "capture",
+                "name": "order"
+              }
+            },
+            "required": false
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "op": "SNAPSHOT",
+            "args": {
+              "id": {
+                "$mf": "capture",
+                "name": "order"
+              }
+            },
+            "required": false
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "action",
+          "suffix": "http",
+          "rules": [
+            {
+              "path": "/body/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        },
+        {
+          "step": "snapshot",
+          "suffix": "aggregate",
+          "rules": [
+            {
+              "path": "/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "cancel": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "op": "CANCEL",
+            "args": {
+              "id": {
+                "$mf": "capture",
+                "name": "order"
+              }
+            },
+            "required": false
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "op": "SNAPSHOT",
+            "args": {
+              "id": {
+                "$mf": "capture",
+                "name": "order"
+              }
+            },
+            "required": false
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "action",
+          "suffix": "http",
+          "rules": [
+            {
+              "path": "/body/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        },
+        {
+          "step": "snapshot",
+          "suffix": "aggregate",
+          "rules": [
+            {
+              "path": "/id",
+              "mode": "UUID",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "oracles": {
+    "refund-exact": {
+      "operationBindings": [
+        "create",
+        "confirm",
+        "cancel"
+      ],
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "ledger"
+            },
+            "path": "/refunded"
+          },
+          {
+            "literal": {
+              "$mf": "expected",
+              "path": "/refunded"
+            }
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "ledger"
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [
+    "fixture-v1"
+  ]
+}

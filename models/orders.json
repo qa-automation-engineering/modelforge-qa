@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "id": "orders-single",
+  "version": "1.0",
+  "description": "Bounded single-order model; illustrative specification fixture, not a released generator.",
+  "bounds": {
+    "maxEntities": 0,
+    "maxSteps": 8,
+    "maxStates": 1000
+  },
+  "variables": {
+    "state": {
+      "type": "ENUM",
+      "values": [
+        "NEW",
+        "CREATED",
+        "ACTIVE",
+        "CANCELLED"
+      ],
+      "initial": "NEW"
+    },
+    "units": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 3,
+      "initial": 0
+    },
+    "price": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "captured": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 300,
+      "initial": 0
+    },
+    "refunded": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 300,
+      "initial": 0
+    }
+  },
+  "entities": {},
+  "operations": [
+    {
+      "id": "CREATE",
+      "parameters": {
+        "units": {
+          "type": "INTEGER",
+          "values": [
+            1,
+            2,
+            3
+          ]
+        },
+        "price": {
+          "type": "INTEGER",
+          "values": [
+            1,
+            100
+          ]
+        }
+      },
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "NEW"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CREATED"
+            },
+            "/units": {
+              "param": "units"
+            },
+            "/price": {
+              "param": "price"
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/units",
+        "/price"
+      ],
+      "bindingId": "create",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CONFIRM",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "CREATED"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "ACTIVE"
+            },
+            "/captured": {
+              "op": "mul",
+              "args": [
+                {
+                  "var": "/units"
+                },
+                {
+                  "var": "/price"
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": [
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "reads": [
+        "/state",
+        "/units",
+        "/price"
+      ],
+      "writes": [
+        "/state",
+        "/captured"
+      ],
+      "bindingId": "confirm",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CANCEL",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "ACTIVE"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CANCELLED"
+            },
+            "/refunded": {
+              "var": "/captured"
+            }
+          },
+          "result": {},
+          "events": [
+            "REFUNDED",
+            "CANCELLED"
+          ]
+        }
+      ],
+      "reads": [
+        "/state",
+        "/captured"
+      ],
+      "writes": [
+        "/state",
+        "/refunded"
+      ],
+      "bindingId": "cancel",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "op": "le",
+      "args": [
+        {
+          "var": "/refunded"
+        },
+        {
+          "var": "/captured"
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "refund-exact",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/refunded"
+              },
+              {
+                "var": "/captured"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "refund-exact"
+    }
+  ],
+  "goals": [
+    {
+      "id": "cancel-paid-order",
+      "predicate": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "CANCELLED"
+          }
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "metrics": [
+      "STATES",
+      "TRANSITIONS",
+      "OUTCOMES",
+      "TRANSITION_PAIRS",
+      "PARAMETER_CLASSES",
+      "GOALS",
+      "ORACLES"
+    ],
+    "historyDepth": 3
+  }
+}
