@@ -1,0 +1,26 @@
+name: ModelForge core verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/build.py
+      - run: java -Xmx512m -jar target/modelforge.jar generate --model models/orders.json --bindings models/orders.bindings.json --out target/orders-suite
+      - run: java -jar target/modelforge.jar verify --bundle target/orders-suite
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ matrix.os }}
+          path: target/orders-suite
