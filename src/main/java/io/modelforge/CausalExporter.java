@@ -29,7 +29,13 @@ public final class CausalExporter {
     }
     private static void validateTemplate(Object value){
         if(value instanceof Map<?,?>){var m=Json.map(value);if(m.containsKey("$mf")){
-            Json.keys(m,"$mf","name","key","path","suffix");String type=Json.str(m.get("$mf"));if(!Set.of("param","capture","expected","step","observation").contains(type))throw Json.bad("BINDING_PLACEHOLDER",type);return;
+            String type=Json.str(m.get("$mf"));switch(type){
+                case "param","capture"->{Json.keys(m,"$mf","name");Json.identifier(Json.need(m,"name"));}
+                case "expected"->{Json.keys(m,"$mf","path");Json.pointer(Json.str(Json.need(m,"path")));}
+                case "step"->{Json.keys(m,"$mf","key");Json.identifier(Json.need(m,"key"));}
+                case "observation"->{Json.keys(m,"$mf","key","suffix");Json.identifier(Json.need(m,"key"));Json.identifier(Json.need(m,"suffix"));}
+                default->throw Json.bad("BINDING_PLACEHOLDER",type);
+            }return;
         }for(var e:m.entrySet()){if(Set.of("baseUri","headers","password","passwordEnv","descriptor","port","connections").contains(e.getKey()))throw Json.bad("BINDING_ENVIRONMENT","Environment setting forbidden in templates: "+e.getKey());validateTemplate(e.getValue());}}
         else if(value instanceof List<?> list)list.forEach(CausalExporter::validateTemplate);
     }
@@ -56,10 +62,12 @@ public final class CausalExporter {
         }
         if(steps.size()>500)throw Json.bad("EXPORT_LIMIT","Expansion exceeds CausalQA's 500-step bound");
         if(invariants.isEmpty())throw Json.bad("EXPORT_ORACLE","No bound business oracle on this case");
-        Object scenario=profile.equals("fixture-v1")?Json.obj("schemaVersion",1,"name","mf-"+test.id().substring(0,20),"fixture",binding.get("fixture"),"seed",seed,"steps",steps):Json.obj("schemaVersion",2,"name","mf-"+test.id().substring(0,20),"seed",seed,"steps",steps);
+        long derivedSeed=caseSeed(seed,test.id());
+        Object scenario=profile.equals("fixture-v1")?Json.obj("schemaVersion",1,"name","mf-"+test.id().substring(0,20),"fixture",binding.get("fixture"),"seed",derivedSeed,"steps",steps):Json.obj("schemaVersion",2,"name","mf-"+test.id().substring(0,20),"seed",derivedSeed,"steps",steps);
         Object policy=Json.obj("schemaVersion",1,"normalization",normalization,"invariants",invariants);
-        return new Export(scenario,policy,Json.obj("caseId",test.id(),"modelDigest",model.digest,"bindingDigest",digest,"targetProfile",profile,"trace",mapping),Json.digest(scenario),Json.digest(policy));
+        return new Export(scenario,policy,Json.obj("caseId",test.id(),"rootSeed",seed,"caseSeed",derivedSeed,"modelDigest",model.digest,"bindingDigest",digest,"targetProfile",profile,"trace",mapping),Json.digest(scenario),Json.digest(policy));
     }
+    public static long caseSeed(long rootSeed,String caseId){return new java.math.BigInteger(Json.digest(Json.obj("rngVersion","mf-rng-v1","rootSeed",rootSeed,"caseId",caseId)).substring(0,16),16).and(java.math.BigInteger.valueOf(Long.MAX_VALUE)).longValueExact();}
     private String observation(Map<String,String> steps,String key,String suffix){
         if(!steps.containsKey(key))throw Json.bad("BINDING_OBSERVATION","Missing local step "+key);
         if(profile.equals("workflow-v2")&&!suffix.equals("recorded"))throw Json.bad("BINDING_OBSERVATION","Workflow-v2 observations require recorded suffix");
@@ -74,12 +82,13 @@ public final class CausalExporter {
             case "step"->{String key=Json.str(Json.need(m,"key"));if(!local.containsKey(key))throw Json.bad("BINDING_STEP",key);yield local.get(key);}
             case "observation"->observation(local,Json.str(Json.need(m,"key")),Json.str(Json.need(m,"suffix")));
             default->throw Json.bad("BINDING_PLACEHOLDER","Unknown placeholder");
-        };var result=new TreeMap<String,Object>();m.forEach((k,v)->result.put(k,expand(v,t,handles,local)));return result;}
+        };var result=new TreeMap<String,Object>();m.forEach((k,v)->result.put(k,k.equals("path")&&v instanceof String text?expandPath(text,handles):expand(v,t,handles,local)));return result;}
         if(value instanceof List<?> l)return l.stream().map(v->expand(v,t,handles,local)).toList();
-        // Request paths use explicit {{capture-name}} tokens; literals are never globally rewritten.
-        if(value instanceof String s&&s.contains("{{")){
-            var pattern=java.util.regex.Pattern.compile("\\{\\{([A-Za-z0-9_-]+)\\}\\}");var matcher=pattern.matcher(s);var out=new StringBuilder();
-            while(matcher.find()){Object ref=handles.get(matcher.group(1));if(ref==null)throw Json.bad("BINDING_CAPTURE",matcher.group(1));String id=Json.str(Json.map(ref).get("ref"));matcher.appendReplacement(out,java.util.regex.Matcher.quoteReplacement("{"+id+"}"));}matcher.appendTail(out);return out.toString();
-        }return value;
+        return value;
+    }
+    private static String expandPath(String s,Map<String,Object> handles){
+        if(!s.contains("{{"))return s;
+        var pattern=java.util.regex.Pattern.compile("\\{\\{([A-Za-z0-9_-]+)\\}\\}");var matcher=pattern.matcher(s);var out=new StringBuilder();
+        while(matcher.find()){Object ref=handles.get(matcher.group(1));if(ref==null)throw Json.bad("BINDING_CAPTURE",matcher.group(1));String id=Json.str(Json.map(ref).get("ref"));matcher.appendReplacement(out,java.util.regex.Matcher.quoteReplacement("{"+id+"}"));}matcher.appendTail(out);return out.toString();
     }
 }

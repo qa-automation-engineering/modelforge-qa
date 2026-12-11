@@ -4,48 +4,63 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Executes only an explicitly selected, hash-pinned CausalQA distribution. */
+/** Preflights the entire selected plan before admitting any target execution. */
 public final class CausalBridge {
     private CausalBridge(){}
-    private record Reply(int exit,Object document) {}
-    public static int execute(Path suite,Path executable,String expectedHash,String variant,String caseId,Path output)throws IOException {
-        Main.verify(suite);Path jar=executable.toAbsolutePath().normalize();
-        if(!expectedHash.matches("[a-f0-9]{64}")||!Files.isRegularFile(jar,LinkOption.NOFOLLOW_LINKS)||Files.size(jar)>256L*1024*1024||!Json.sha(Files.readAllBytes(jar)).equals(expectedHash))throw Json.bad("CAUSALQA_PIN","Executable digest mismatch");
+    public static Path pin(Path executable,String expectedHash)throws IOException{
+        Path jar=executable.toAbsolutePath().normalize();
+        if(!expectedHash.matches("[a-f0-9]{64}")||!Files.isRegularFile(jar,LinkOption.NOFOLLOW_LINKS)||Files.size(jar)>256L*1024*1024||!Json.sha(Files.readAllBytes(jar)).equals(expectedHash))throw Json.bad("CAUSALQA_PIN","Executable digest mismatch");return jar;
+    }
+    public static int execute(Path suite,Path executable,String expectedHash,String variant,String caseId,Path output,Path baselineEnvironment,Path candidateEnvironment)throws IOException{
+        return execute(suite,executable,expectedHash,variant,caseId,output,baselineEnvironment,candidateEnvironment,Duration.ofMinutes(10),new AtomicBoolean(),null);
+    }
+    public static int execute(Path suite,Path executable,String expectedHash,String variant,String caseId,Path output,Path baselineEnvironment,Path candidateEnvironment,Duration timeout,AtomicBoolean cancelled,Object compatibilityLock)throws IOException{
+        long deadline=System.nanoTime()+timeout.toNanos();if(timeout.isNegative()||timeout.isZero()||timeout.compareTo(Duration.ofHours(2))>0)throw Json.bad("CAMPAIGN_BUDGET","Expected 1..7200 seconds");
+        suite=suite.toAbsolutePath().normalize();Main.verify(suite);Path jar=pin(executable,expectedHash);
         if(!variant.matches("[A-Z][A-Z0-9_]{0,63}"))throw Json.bad("CANDIDATE_VARIANT","Invalid variant");
-        var binding=Json.map(Json.read(suite.resolve("bindings.json")));if(!"fixture-v1".equals(binding.get("targetProfile")))throw Json.bad("UNSUPPORTED_CAPABILITY","This bridge requires a pinned fixture-v1 compiler/executor; workflow-v2 release lock is not yet accepted");
-        var generation=Json.map(Json.read(suite.resolve("generation.json")));var cases=Json.list(generation.get("cases")).stream().map(Json::map).filter(c->caseId==null||caseId.equals(c.get("id"))).toList();if(cases.isEmpty())throw Json.bad("CASE_ID","No matching generated case");
-        Path dest=output.toAbsolutePath().normalize();if(Files.exists(dest,LinkOption.NOFOLLOW_LINKS))throw Json.bad("OUTPUT_EXISTS","Campaign requires a new directory");Files.createDirectories(dest);
-        var results=new ArrayList<Object>();int exit=0;
-        Json.writeNew(dest.resolve("execution-lock.json"),Json.obj("schemaVersion",1,"causalqaJarSha256",expectedHash,"adapterVersion","0.1.0","profile","fixture-v1","sourceRevisionVerified",false,"releaseAcceptance","OPEN"));
-        for(var test:cases){String id=Json.str(test.get("id"));Path paths=suite.resolve("cases").resolve(id);Path work=dest.resolve(id);Files.createDirectory(work);
-            Reply validation=invoke(jar,List.of("validate","--scenario",paths.resolve("scenario.json").toAbsolutePath().toString(),"--policy",paths.resolve("policy.json").toAbsolutePath().toString()),work,"compile",Duration.ofSeconds(30));
-            if(validation.exit()!=0||!Json.bool(Json.at(validation.document(),"/valid")))throw Json.bad("CAUSALQA_COMPILE","Export rejected by target compiler");
-            Path store=work.resolve("causalqa-evidence");
-            Reply run=invoke(jar,List.of("run","--scenario",paths.resolve("scenario.json").toAbsolutePath().toString(),"--policy",paths.resolve("policy.json").toAbsolutePath().toString(),"--variant",variant,"--mode","SEQUENTIAL","--store",store.toString()),work,"execute",Duration.ofSeconds(120));
-            String bundleId=Json.str(Json.at(run.document(),"/id"));if(!bundleId.matches("[a-f0-9-]{36}"))throw Json.bad("CAUSALQA_BUNDLE","Invalid returned bundle identity");
-            Reply gate=invoke(jar,List.of("gate","--id",bundleId,"--store",store.toString()),work,"verify",Duration.ofSeconds(30));
-            if(run.exit()!=gate.exit()||!Json.equal(run.document(),gate.document()))throw Json.bad("CAUSALQA_RECOMPUTE","Independent evidence gate differs");
-            var comparison=Json.map(Json.read(store.resolve(bundleId).resolve("comparison.json")));
-            var a=Json.map(Json.read(store.resolve(bundleId).resolve("baseline.json")));var b=Json.map(Json.read(store.resolve(bundleId).resolve("candidate.json")));
-            if(a.get("runId").equals(b.get("runId"))||!Objects.equals(a.get("scenarioDigest"),Json.at(validation.document(),"/scenarioDigest"))||!Objects.equals(a.get("scenarioDigest"),b.get("scenarioDigest")))throw Json.bad("CAUSALQA_PROVENANCE","Run pair identities do not match compiled export");
-            results.add(Json.obj("caseId",id,"bundleId",bundleId,"baselineRun",a.get("runId"),"candidateRun",b.get("runId"),"status",comparison.get("status"),"complete",comparison.get("complete"),"releaseAllowed",comparison.get("releaseAllowed"),"signatures",comparison.get("signatures"),"scenarioDigest",a.get("scenarioDigest"),"gateExit",gate.exit(),"evidence","./"+id+"/causalqa-evidence/"+bundleId));
-            if(gate.exit()==4)exit=4;else if(exit!=4&&gate.exit()==3)exit=3;else if(exit==0&&gate.exit()==2)exit=2;
+        var binding=Json.map(Json.read(suite.resolve("bindings.json")));String profile=Json.str(binding.get("targetProfile"));
+        if(!Set.of("fixture-v1","workflow-v2").contains(profile))throw Json.bad("UNSUPPORTED_CAPABILITY",profile);
+        if(profile.equals("workflow-v2")&&(baselineEnvironment==null||candidateEnvironment==null))throw Json.bad("ENVIRONMENT","Workflow requires explicit independent environments");
+        Object admitted=CompatibilityLock.admit(compatibilityLock,expectedHash,binding);
+        var generation=Json.map(Json.read(suite.resolve("generation.json")));var all=Json.list(generation.get("cases")).stream().map(Json::map).toList();
+        var cases=all.stream().filter(c->caseId==null||caseId.equals(c.get("id"))).toList();if(cases.isEmpty())throw Json.bad("CASE_ID","No matching generated case");
+        var compilers=new TreeMap<String,Object>();
+        // Preflight ALL exports, not just the first one; none of these pure calls constructs a transport.
+        for(var test:all){if(cancelled.get()||System.nanoTime()>=deadline)throw Json.bad("PREFLIGHT_BUDGET","Cancelled or deadline reached before execution");String id=Json.str(test.get("id"));Path paths=suite.resolve("cases").resolve(id);
+            compilers.put(id,CausalProbe.compile(jar,paths.resolve("scenario.json"),paths.resolve("policy.json"),profile));
+            if(profile.equals("workflow-v2"))CausalProbe.environments(jar,paths.resolve("scenario.json"),baselineEnvironment,candidateEnvironment);
         }
-        Object report=Json.obj("schemaVersion",1,"kind","OWNED_HTTP_FIXTURE_EXECUTION","distributedInfrastructure",false,"causalqaJarSha256",expectedHash,"candidate",variant,"results",results,"releaseAcceptance","OPEN","exit",exit);
-        Json.writeNew(dest.resolve("execution-index.json"),report);System.out.println(Json.canonical(report));return exit;
+        Path dest=output.toAbsolutePath().normalize();if(Files.exists(dest,LinkOption.NOFOLLOW_LINKS))throw Json.bad("OUTPUT_EXISTS","Campaign requires a new directory");Files.createDirectories(dest);
+        Json.writeNew(dest.resolve("compatibility-lock.json"),admitted);
+        EvidenceFiles.copyTree(suite,dest.resolve("suite"));var records=new ArrayList<Object>();var selected=new HashSet<String>();cases.forEach(c->selected.add(Json.str(c.get("id"))));
+        Json.writeNew(dest.resolve("execution-lock.json"),Json.obj("schemaVersion",1,"causalqaJarSha256",expectedHash,"adapterVersion","0.2.0","profile",profile,"sourceRevisionVerified",false,"baselineEnvironmentDigest",baselineEnvironment==null?null:Json.digest(Json.read(baselineEnvironment)),"candidateEnvironmentDigest",candidateEnvironment==null?null:Json.digest(Json.read(candidateEnvironment))));
+        int aggregate=0;
+        for(var test:all){String id=Json.str(test.get("id"));
+            if(!selected.contains(id)){records.add(Json.obj("caseId",id,"execution","NOT_SELECTED"));aggregate=combine(aggregate,3);continue;}
+            if(cancelled.get()||System.nanoTime()>=deadline-Duration.ofSeconds(3).toNanos()){records.add(Json.obj("caseId",id,"execution",cancelled.get()?"CANCELLED":"DEADLINE"));aggregate=combine(aggregate,3);continue;}
+            Path work=dest.resolve(id);Files.createDirectory(work);Json.writeNew(work.resolve("compiler.json"),compilers.get(id));Path paths=dest.resolve("suite/cases").resolve(id),store=work.resolve("causalqa-evidence");
+            try{
+                long remaining=deadline-System.nanoTime()-Duration.ofSeconds(2).toNanos();if(remaining<Duration.ofSeconds(5).toNanos())throw new IOException("Insufficient campaign reserve for a new comparison");
+                var runArgs=new ArrayList<>(List.of(profile.equals("workflow-v2")?"workflow":"run","--scenario",paths.resolve("scenario.json").toString(),"--policy",paths.resolve("policy.json").toString(),"--store",store.toString()));
+                if(profile.equals("workflow-v2"))runArgs.addAll(List.of("--baseline",baselineEnvironment.toAbsolutePath().toString(),"--candidate",candidateEnvironment.toAbsolutePath().toString(),"--confirm","owned-test-lab","--seconds",Long.toString(Math.max(1,Math.min(90,Duration.ofNanos(remaining).toSeconds()-3)))));
+                else runArgs.addAll(List.of("--variant",variant,"--mode","SEQUENTIAL"));
+                var run=ChildProcess.invoke(jar,runArgs,work,"execute",Duration.ofNanos(Math.min(Duration.ofSeconds(120).toNanos(),remaining)),cancelled);
+                String bundleId=Json.str(Json.at(run.document(),"/id"));if(!bundleId.matches("[a-f0-9-]{36}"))throw Json.bad("CAUSALQA_BUNDLE","Invalid returned bundle identity");
+                var gate=ChildProcess.invoke(jar,List.of("gate","--id",bundleId,"--store",store.toString()),work,"verify",Duration.ofNanos(Math.max(1,Math.min(Duration.ofSeconds(30).toNanos(),deadline-System.nanoTime()))),cancelled);
+                if(run.exit()!=gate.exit()||!Json.equal(run.document(),gate.document()))throw Json.bad("CAUSALQA_RECOMPUTE","Independent saved evidence gate differs");
+                var comparison=Json.map(Json.read(store.resolve(bundleId).resolve("comparison.json")));
+                records.add(Json.obj("caseId",id,"execution","RECORDED","bundleId",bundleId,"status",comparison.get("status"),"complete",comparison.get("complete"),"releaseAllowed",comparison.get("releaseAllowed"),"signatures",comparison.get("signatures"),"gateExit",gate.exit()));aggregate=combine(aggregate,gate.exit());
+            }catch(IOException|IllegalArgumentException ex){
+                // No rerun-to-green. A failed trial stays in the inventory and subsequent obligations remain visible.
+                records.add(Json.obj("caseId",id,"execution","INFRA_ERROR","code","TARGET_EXECUTION_FAILED","detail","Inspect retained owned child logs"));aggregate=combine(aggregate,4);
+            }
+        }
+        if(!"COMPLETE_WITHIN_BOUNDS".equals(generation.get("status")))aggregate=combine(aggregate,3);
+        Object index=Json.obj("schemaVersion",2,"kind","MODEL_FORGE_CAMPAIGN","modelDigest",generation.get("modelDigest"),"suiteManifestDigest",Json.digest(Json.read(suite.resolve("manifest.json"))),"targetProfile",profile,"causalqaJarSha256",expectedHash,"candidate",variant,"results",records,"exit",aggregate);
+        Json.writeNew(dest.resolve("execution-index.json"),index);EvidenceFiles.seal(dest,"campaign-v2");
+        Object reconciled=CampaignVerifier.verify(dest,jar,expectedHash);System.out.println(Json.canonical(reconciled));return (int)Json.integer(Json.at(reconciled,"/exit"));
     }
-    private static Reply invoke(Path jar,List<String> args,Path work,String label,Duration timeout)throws IOException {
-        Path stdout=work.resolve(label+".stdout.txt"),stderr=work.resolve(label+".stderr.txt");var command=new ArrayList<String>();
-        command.add(Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"java.exe":"java").toString());command.add("-Xmx512m");command.add("-jar");command.add(jar.toString());command.addAll(args);
-        Process process=new ProcessBuilder(command).directory(work.toFile()).redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
-        try{
-            if(!process.waitFor(timeout.toMillis(),TimeUnit.MILLISECONDS)){terminate(process);throw new IOException("CausalQA child exceeded execution deadline");}
-        }catch(InterruptedException ex){terminate(process);Thread.currentThread().interrupt();throw new IOException("CausalQA execution interrupted",ex);}
-        if(Files.size(stdout)>Json.MAX_BYTES||Files.size(stderr)>Json.MAX_BYTES)throw new IOException("CausalQA logs exceed evidence budget");
-        var documents=new ArrayList<Object>();for(String line:Files.readAllLines(stdout))if(line.startsWith("{")&&line.endsWith("}"))documents.add(Json.parse(line));
-        if(documents.size()!=1)throw new IOException("CausalQA did not return one structured result; inspect owned child logs");return new Reply(process.exitValue(),documents.getFirst());
-    }
-    private static void terminate(Process process){process.descendants().forEach(child->child.destroyForcibly());process.destroyForcibly();}
+    static int combine(int a,int b){if(a==4||b==4)return 4;if(a==3||b==3)return 3;if(a==2||b==2)return 2;return 0;}
 }

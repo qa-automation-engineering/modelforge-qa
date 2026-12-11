@@ -1,0 +1,861 @@
+{
+  "schemaVersion": 1,
+  "modelId": "orders-live",
+  "modelDigest": "43a61926addb772819c71e41d33b911b225e8dcab303fceeeb379e3ae52213f2",
+  "targetProfile": "workflow-v2",
+  "operations": {
+    "create": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "CREATE",
+              "parameters": {
+                "units": {
+                  "$mf": "param",
+                  "name": "units"
+                },
+                "price": {
+                  "$mf": "param",
+                  "name": "price"
+                }
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "pay": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "PAY",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "retry_pay": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "RETRY_PAY",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "cancel": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "CANCEL",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "retry_cancel": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "RETRY_CANCEL",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "duplicate_event": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "DUPLICATE_EVENT",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "invalid_pay": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "INVALID_PAY",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "oracles": {
+    "orders-capture-exact": {
+      "operationBindings": [
+        "create",
+        "pay",
+        "retry_pay",
+        "cancel",
+        "retry_cancel",
+        "duplicate_event",
+        "invalid_pay"
+      ],
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "contains",
+            "args": [
+              {
+                "literal": [
+                  "PAID",
+                  "CANCELLED"
+                ]
+              },
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/state"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/captured"
+              },
+              {
+                "op": "mul",
+                "args": [
+                  {
+                    "observation": {
+                      "$mf": "observation",
+                      "key": "snapshot",
+                      "suffix": "recorded"
+                    },
+                    "path": "/body/state/units"
+                  },
+                  {
+                    "observation": {
+                      "$mf": "observation",
+                      "key": "snapshot",
+                      "suffix": "recorded"
+                    },
+                    "path": "/body/state/price"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "orders-refund-exact": {
+      "operationBindings": [
+        "create",
+        "pay",
+        "retry_pay",
+        "cancel",
+        "retry_cancel",
+        "duplicate_event",
+        "invalid_pay"
+      ],
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/refunded"
+              },
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/captured"
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "orders-reserve-release": {
+      "operationBindings": [
+        "create",
+        "pay",
+        "retry_pay",
+        "cancel",
+        "retry_cancel",
+        "duplicate_event",
+        "invalid_pay"
+      ],
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/reserved"
+              },
+              {
+                "literal": 0
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "orders-event-dedup": {
+      "operationBindings": [
+        "create",
+        "pay",
+        "retry_pay",
+        "cancel",
+        "retry_cancel",
+        "duplicate_event",
+        "invalid_pay"
+      ],
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/applications"
+          },
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/events"
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "model-postcondition": {
+      "operationBindings": [
+        "create",
+        "pay",
+        "retry_pay",
+        "cancel",
+        "retry_cancel",
+        "duplicate_event",
+        "invalid_pay"
+      ],
+      "expression": {
+        "op": "and",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "and",
+                    "args": [
+                      {
+                        "op": "and",
+                        "args": [
+                          {
+                            "op": "and",
+                            "args": [
+                              {
+                                "op": "and",
+                                "args": [
+                                  {
+                                    "op": "and",
+                                    "args": [
+                                      {
+                                        "op": "and",
+                                        "args": [
+                                          {
+                                            "op": "and",
+                                            "args": [
+                                              {
+                                                "op": "and",
+                                                "args": [
+                                                  {
+                                                    "op": "eq",
+                                                    "args": [
+                                                      {
+                                                        "observation": {
+                                                          "$mf": "observation",
+                                                          "key": "snapshot",
+                                                          "suffix": "recorded"
+                                                        },
+                                                        "path": "/body/state/state"
+                                                      },
+                                                      {
+                                                        "$mf": "expected",
+                                                        "path": "/state"
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "op": "eq",
+                                                    "args": [
+                                                      {
+                                                        "observation": {
+                                                          "$mf": "observation",
+                                                          "key": "snapshot",
+                                                          "suffix": "recorded"
+                                                        },
+                                                        "path": "/body/state/units"
+                                                      },
+                                                      {
+                                                        "$mf": "expected",
+                                                        "path": "/units"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "op": "eq",
+                                                "args": [
+                                                  {
+                                                    "observation": {
+                                                      "$mf": "observation",
+                                                      "key": "snapshot",
+                                                      "suffix": "recorded"
+                                                    },
+                                                    "path": "/body/state/price"
+                                                  },
+                                                  {
+                                                    "$mf": "expected",
+                                                    "path": "/price"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "op": "eq",
+                                            "args": [
+                                              {
+                                                "observation": {
+                                                  "$mf": "observation",
+                                                  "key": "snapshot",
+                                                  "suffix": "recorded"
+                                                },
+                                                "path": "/body/state/captured"
+                                              },
+                                              {
+                                                "$mf": "expected",
+                                                "path": "/captured"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "op": "eq",
+                                        "args": [
+                                          {
+                                            "observation": {
+                                              "$mf": "observation",
+                                              "key": "snapshot",
+                                              "suffix": "recorded"
+                                            },
+                                            "path": "/body/state/refunded"
+                                          },
+                                          {
+                                            "$mf": "expected",
+                                            "path": "/refunded"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "eq",
+                                    "args": [
+                                      {
+                                        "observation": {
+                                          "$mf": "observation",
+                                          "key": "snapshot",
+                                          "suffix": "recorded"
+                                        },
+                                        "path": "/body/state/reserved"
+                                      },
+                                      {
+                                        "$mf": "expected",
+                                        "path": "/reserved"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "eq",
+                                "args": [
+                                  {
+                                    "observation": {
+                                      "$mf": "observation",
+                                      "key": "snapshot",
+                                      "suffix": "recorded"
+                                    },
+                                    "path": "/body/state/paymentRetried"
+                                  },
+                                  {
+                                    "$mf": "expected",
+                                    "path": "/paymentRetried"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "eq",
+                            "args": [
+                              {
+                                "observation": {
+                                  "$mf": "observation",
+                                  "key": "snapshot",
+                                  "suffix": "recorded"
+                                },
+                                "path": "/body/state/cancelRetried"
+                              },
+                              {
+                                "$mf": "expected",
+                                "path": "/cancelRetried"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "eq",
+                        "args": [
+                          {
+                            "observation": {
+                              "$mf": "observation",
+                              "key": "snapshot",
+                              "suffix": "recorded"
+                            },
+                            "path": "/body/state/eventDuplicated"
+                          },
+                          {
+                            "$mf": "expected",
+                            "path": "/eventDuplicated"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "eq",
+                    "args": [
+                      {
+                        "observation": {
+                          "$mf": "observation",
+                          "key": "snapshot",
+                          "suffix": "recorded"
+                        },
+                        "path": "/body/state/events"
+                      },
+                      {
+                        "$mf": "expected",
+                        "path": "/events"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "observation": {
+                      "$mf": "observation",
+                      "key": "snapshot",
+                      "suffix": "recorded"
+                    },
+                    "path": "/body/state/applications"
+                  },
+                  {
+                    "$mf": "expected",
+                    "path": "/applications"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/negativeChecked"
+              },
+              {
+                "$mf": "expected",
+                "path": "/negativeChecked"
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [
+    "workflow-v2",
+    "owned-lab-commands",
+    "postgres-facts",
+    "kafka-facts"
+  ]
+}

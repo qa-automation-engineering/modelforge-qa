@@ -1,0 +1,763 @@
+{
+  "schemaVersion": 1,
+  "modelId": "banking-live",
+  "modelDigest": "fee301947de4da980531ff4d926c9c8c6177664a1fac16643f2c7582114fa8b2",
+  "targetProfile": "workflow-v2",
+  "operations": {
+    "init": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "INIT",
+              "parameters": {
+                "funding": {
+                  "$mf": "param",
+                  "name": "funding"
+                }
+              }
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "transfer": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "TRANSFER",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "transfer_with_lost_ack": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "TRANSFER_WITH_LOST_ACK",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "retry_same_key": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "RETRY_SAME_KEY",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "duplicate_event": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "DUPLICATE_EVENT",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "concurrent_debits": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "CONCURRENT_DEBITS",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    },
+    "insufficient_funds": {
+      "steps": [
+        {
+          "key": "action",
+          "template": {
+            "component": "owned-lab",
+            "method": "POST",
+            "path": "/commands",
+            "body": {
+              "operation": "INSUFFICIENT_FUNDS",
+              "parameters": {}
+            },
+            "expectStatus": 200
+          }
+        },
+        {
+          "key": "snapshot",
+          "template": {
+            "component": "observations",
+            "method": "GET",
+            "path": "/snapshot",
+            "expectStatus": 200,
+            "await": {
+              "path": "/body/settled",
+              "equals": true,
+              "attempts": 100,
+              "intervalMs": 20
+            }
+          }
+        }
+      ],
+      "captures": {},
+      "normalization": [
+        {
+          "step": "snapshot",
+          "suffix": "recorded",
+          "rules": [
+            {
+              "path": "/body/metadata",
+              "mode": "ALLOW_ADDED",
+              "argument": null,
+              "candidate": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "oracles": {
+    "bank-money-conservation": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/debit"
+              },
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/credit"
+              }
+            ]
+          },
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/funding"
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "bank-single-effect": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/state"
+              },
+              {
+                "literal": "TRANSFERRED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/transfers"
+              },
+              {
+                "literal": 1
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "bank-ledger-projection": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/transfers"
+          },
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/projected"
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "bank-nonnegative": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "ge",
+        "args": [
+          {
+            "observation": {
+              "$mf": "observation",
+              "key": "snapshot",
+              "suffix": "recorded"
+            },
+            "path": "/body/state/debit"
+          },
+          {
+            "literal": 0
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "model-postcondition": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "and",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "and",
+                    "args": [
+                      {
+                        "op": "and",
+                        "args": [
+                          {
+                            "op": "and",
+                            "args": [
+                              {
+                                "op": "and",
+                                "args": [
+                                  {
+                                    "op": "and",
+                                    "args": [
+                                      {
+                                        "op": "and",
+                                        "args": [
+                                          {
+                                            "op": "eq",
+                                            "args": [
+                                              {
+                                                "observation": {
+                                                  "$mf": "observation",
+                                                  "key": "snapshot",
+                                                  "suffix": "recorded"
+                                                },
+                                                "path": "/body/state/state"
+                                              },
+                                              {
+                                                "$mf": "expected",
+                                                "path": "/state"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "op": "eq",
+                                            "args": [
+                                              {
+                                                "observation": {
+                                                  "$mf": "observation",
+                                                  "key": "snapshot",
+                                                  "suffix": "recorded"
+                                                },
+                                                "path": "/body/state/funding"
+                                              },
+                                              {
+                                                "$mf": "expected",
+                                                "path": "/funding"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "op": "eq",
+                                        "args": [
+                                          {
+                                            "observation": {
+                                              "$mf": "observation",
+                                              "key": "snapshot",
+                                              "suffix": "recorded"
+                                            },
+                                            "path": "/body/state/debit"
+                                          },
+                                          {
+                                            "$mf": "expected",
+                                            "path": "/debit"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "eq",
+                                    "args": [
+                                      {
+                                        "observation": {
+                                          "$mf": "observation",
+                                          "key": "snapshot",
+                                          "suffix": "recorded"
+                                        },
+                                        "path": "/body/state/credit"
+                                      },
+                                      {
+                                        "$mf": "expected",
+                                        "path": "/credit"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "eq",
+                                "args": [
+                                  {
+                                    "observation": {
+                                      "$mf": "observation",
+                                      "key": "snapshot",
+                                      "suffix": "recorded"
+                                    },
+                                    "path": "/body/state/transfers"
+                                  },
+                                  {
+                                    "$mf": "expected",
+                                    "path": "/transfers"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "eq",
+                            "args": [
+                              {
+                                "observation": {
+                                  "$mf": "observation",
+                                  "key": "snapshot",
+                                  "suffix": "recorded"
+                                },
+                                "path": "/body/state/projected"
+                              },
+                              {
+                                "$mf": "expected",
+                                "path": "/projected"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "eq",
+                        "args": [
+                          {
+                            "observation": {
+                              "$mf": "observation",
+                              "key": "snapshot",
+                              "suffix": "recorded"
+                            },
+                            "path": "/body/state/retried"
+                          },
+                          {
+                            "$mf": "expected",
+                            "path": "/retried"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "eq",
+                    "args": [
+                      {
+                        "observation": {
+                          "$mf": "observation",
+                          "key": "snapshot",
+                          "suffix": "recorded"
+                        },
+                        "path": "/body/state/ackLost"
+                      },
+                      {
+                        "$mf": "expected",
+                        "path": "/ackLost"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "observation": {
+                      "$mf": "observation",
+                      "key": "snapshot",
+                      "suffix": "recorded"
+                    },
+                    "path": "/body/state/eventDuplicated"
+                  },
+                  {
+                    "$mf": "expected",
+                    "path": "/eventDuplicated"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/negativeChecked"
+              },
+              {
+                "$mf": "expected",
+                "path": "/negativeChecked"
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [
+    "workflow-v2",
+    "owned-lab-commands",
+    "postgres-facts",
+    "kafka-facts"
+  ]
+}

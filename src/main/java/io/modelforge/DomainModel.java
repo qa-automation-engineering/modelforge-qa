@@ -8,10 +8,13 @@ import java.util.regex.*;
 public final class DomainModel {
     public record Outcome(String id,Object guard,Map<String,Object> effects,Map<String,Object> result,List<String> events) {}
     public record Operation(String id,Map<String,Map<String,Object>> parameters,Object precondition,
-                            List<Outcome> outcomes,List<String> reads,List<String> writes,String bindingId,Map<String,Object> idempotency) {}
+                            List<Outcome> outcomes,List<String> reads,List<String> writes,String bindingId,Map<String,Object> idempotency) {
+        public Operation {parameters=Collections.unmodifiableMap(new TreeMap<>(parameters));outcomes=List.copyOf(outcomes);reads=List.copyOf(reads);writes=List.copyOf(writes);idempotency=Json.map(Json.freeze(idempotency));}
+    }
     public record Transition(String operation,String outcome,Map<String,Object> parameters,Map<String,Object> before,
                              Map<String,Object> after,List<String> events) {
         public Object json(){return Json.obj("operation",operation,"outcome",outcome,"parameters",parameters,"before",before,"after",after,"events",events);}
+        public Transition {parameters=Json.map(Json.freeze(parameters));before=Json.map(Json.freeze(before));after=Json.map(Json.freeze(after));events=List.copyOf(events);}
         public String key(){return operation+"/"+outcome;}
     }
     public record Goal(String id,Object predicate) {}
@@ -32,7 +35,12 @@ public final class DomainModel {
         Map.entry("implies",2),Map.entry("count",1),Map.entry("sum",1),Map.entry("unique",1),Map.entry("contains",2),Map.entry("before",3),Map.entry("in",2));
     private int expressionNodes;
     public DomainModel(Object value) {
-        source=Json.map(Json.copy(value));
+        var diagnostics=SchemaCheck.model(value);
+        if(!diagnostics.isEmpty()){
+            var first=diagnostics.getFirst();String code=first.keyword().equals("additionalProperties")?"UNKNOWN_FIELD":"MODEL_SCHEMA";
+            throw new ModelProblem(code,first.detail(),first.pointer(),diagnostics.stream().map(SchemaCheck.Error::json).toList());
+        }
+        source=Json.map(Json.freeze(Json.copy(value)));
         Json.keys(source,"schemaVersion","id","version","description","bounds","variables","entities","operations","constraints","invariants","goals","coverage");
         if(Json.integer(Json.need(source,"schemaVersion"))!=1)throw Json.bad("MODEL_VERSION","Unsupported model version");
         id=Json.identifier(Json.need(source,"id"));Json.str(Json.need(source,"version"));Json.str(Json.need(source,"description"));
@@ -53,18 +61,18 @@ public final class DomainModel {
         }
         if(slots>entityLimit)throw Json.bad("MODEL_LIMIT","Entity bounds exceed maxEntities");
         if(!allEntities.isEmpty())state.put("entities",allEntities);
-        initial=state;
+        initial=Json.map(Json.freeze(state));
         constraints=List.copyOf(Json.list(Json.need(source,"constraints")));if(constraints.size()>1000)throw Json.bad("MODEL_LIMIT","Too many constraints");
         var opList=new ArrayList<Operation>();var ids=new HashSet<String>();
         for(Object raw:Json.list(Json.need(source,"operations"))){
             var m=Json.map(raw);Json.keys(m,"id","parameters","precondition","outcomes","reads","writes","bindingId","idempotency");
             String opId=Json.identifier(Json.need(m,"id"));if(!ids.add(opId))throw Json.bad("MODEL_DUPLICATE",opId);
-            var parameters=definitions(Json.need(m,"parameters"));long combinations=1;
+            var parameters=definitions(Json.need(m,"parameters"));if(parameters.size()>8)throw Json.bad("MODEL_LIMIT","At most 8 parameters per operation");long combinations=1;
             for(var p:parameters.entrySet()){
                 var def=p.getValue();Json.keys(def,"type","values","scale","entityType");
                 String type=Json.str(Json.need(def,"type"));var values=Json.list(Json.need(def,"values"));
                 if(values.isEmpty()||values.size()>1000||new HashSet<>(values.stream().map(Json::canonical).toList()).size()!=values.size())throw Json.bad("PARAMETER_DOMAIN",p.getKey());
-                for(Object v:values)validateValue(def,v,"parameter "+p.getKey());
+                for(Object v:values){var member=new TreeMap<>(def);member.put("values",Collections.singletonList(v));validateValue(member,v,"parameter "+p.getKey());}
                 if(type.equals("ENTITY_REF")){String entity=Json.identifier(Json.need(def,"entityType"));if(!entities.containsKey(entity))throw Json.bad("ENTITY_TYPE",entity);for(Object v:values)if(Json.at(state,"/entities/"+entity+"/"+Json.str(v))==Json.MISSING)throw Json.bad("ENTITY_SLOT",Json.str(v));}
                 combinations=Math.multiplyExact(combinations,values.size());if(combinations>10000)throw Json.bad("MODEL_LIMIT","Parameter product exceeds 10000");
             }
@@ -83,13 +91,16 @@ public final class DomainModel {
             if(mode.equals("REQUEST_KEY")&&!parameters.containsKey(Json.str(Json.need(idem,"keyParameter"))))throw Json.bad("IDEMPOTENCY_KEY","Undeclared key parameter");
             opList.add(new Operation(opId,parameters,Json.need(m,"precondition"),List.copyOf(outcomes),reads,writes,Json.identifier(Json.need(m,"bindingId")),idem));
         }
+        if(Json.canonical(initial).getBytes(java.nio.charset.StandardCharsets.UTF_8).length>16384)throw Json.bad("MODEL_STATE_LIMIT","Initial state exceeds 16 KiB bounded profile");
         if(opList.isEmpty()||opList.size()>100)throw Json.bad("MODEL_LIMIT","Expected 1..100 operations");
         operations=opList.stream().sorted(Comparator.comparing(Operation::id)).toList();
-        properties=new ArrayList<>();ids.clear();
-        for(Object raw:Json.list(Json.need(source,"invariants"))){var p=Json.map(raw);Json.keys(p,"id","expression","oracleBindingId");String pid=Json.identifier(Json.need(p,"id"));if(!ids.add(pid))throw Json.bad("MODEL_DUPLICATE",pid);properties.add(new Property(pid,Json.need(p,"expression"),Json.identifier(Json.need(p,"oracleBindingId"))));}
+        var propertyList=new ArrayList<Property>();ids.clear();
+        for(Object raw:Json.list(Json.need(source,"invariants"))){var p=Json.map(raw);Json.keys(p,"id","expression","oracleBindingId");String pid=Json.identifier(Json.need(p,"id"));if(!ids.add(pid))throw Json.bad("MODEL_DUPLICATE",pid);propertyList.add(new Property(pid,Json.need(p,"expression"),Json.identifier(Json.need(p,"oracleBindingId"))));}
+        properties=List.copyOf(propertyList);
         if(properties.isEmpty()||properties.size()>1000)throw Json.bad("MODEL_ORACLE","Expected 1..1000 invariants");
-        goals=new ArrayList<>();ids.clear();
-        for(Object raw:Json.list(Json.need(source,"goals"))){var g=Json.map(raw);Json.keys(g,"id","predicate");String gid=Json.identifier(Json.need(g,"id"));if(!ids.add(gid))throw Json.bad("MODEL_DUPLICATE",gid);goals.add(new Goal(gid,Json.need(g,"predicate")));}
+        var goalList=new ArrayList<Goal>();ids.clear();
+        for(Object raw:Json.list(Json.need(source,"goals"))){var g=Json.map(raw);Json.keys(g,"id","predicate");String gid=Json.identifier(Json.need(g,"id"));if(!ids.add(gid))throw Json.bad("MODEL_DUPLICATE",gid);goalList.add(new Goal(gid,Json.need(g,"predicate")));}
+        goals=List.copyOf(goalList);
         var coverage=Json.map(Json.need(source,"coverage"));Json.keys(coverage,"metrics","historyDepth");historyDepth=bounded(Json.need(coverage,"historyDepth"),0,500,"historyDepth");
         for(String metric:strings(Json.need(coverage,"metrics")))if(!Set.of("STATES","TRANSITIONS","OUTCOMES","TRANSITION_PAIRS","PARAMETER_CLASSES","GOALS","ORACLES").contains(metric))throw Json.bad("COVERAGE_METRIC",metric);
         for(Object c:constraints)validateExpression(c,Set.of(),0);
@@ -99,17 +110,12 @@ public final class DomainModel {
             Set<String> names=o.parameters().keySet();validateExpression(o.precondition(),names,0);
             for(Outcome out:o.outcomes()){validateExpression(out.guard(),names,0);out.effects().values().forEach(e->validateExpression(e,names,0));out.result().values().forEach(e->validateExpression(e,names,0));}
         }
+        new ModelTypes(source).check();
         validateState(initial);checkProperties(initial,"initial");
-        // Static reference and operand checks include every finite parameter combination.
-        for(Operation o:operations)for(Map<String,Object> args:arguments(o)){
-            Json.bool(evaluate(o.precondition(),initial,args));for(Outcome out:o.outcomes()){
-                Json.bool(evaluate(out.guard(),initial,args));for(var e:out.effects().entrySet()){
-                    String target=resolvePath(e.getKey(),args,o);if(Json.at(initial,target)==Json.MISSING)throw Json.bad("EFFECT_TARGET",target);
-                    if(target.endsWith("/$handle"))throw Json.bad("EFFECT_TARGET","Entity handles are immutable");
-                    if(!o.writes().stream().map(p->resolvePath(p,args,o)).anyMatch(p->target.equals(p)||target.startsWith(p+"/")))throw Json.bad("WRITE_SET","Undeclared effect "+target);
-                    evaluate(e.getValue(),initial,args);
-                }for(Object e:out.result().values())evaluate(e,initial,args);
-            }
+        // Typed paths are validated symbolically; never enumerate a parameter cross-product to compile.
+        for(Operation o:operations)for(Outcome out:o.outcomes())for(String target:out.effects().keySet()){
+            if(target.endsWith("/$handle"))throw Json.bad("EFFECT_TARGET","Entity handles are immutable");
+            if(o.writes().stream().noneMatch(p->target.equals(p)||target.startsWith(p+"/")))throw Json.bad("WRITE_SET","Undeclared effect "+target);
         }
         digest=Json.digest(source);
     }
@@ -141,12 +147,13 @@ public final class DomainModel {
     }
     private void validateState(Map<String,Object> state){
         variables.forEach((name,def)->validateValue(def,state.get(name),"/"+name));
-        entities.forEach((name,def)->Json.map(state.get("entities")).computeIfPresent(name,(k,slots)->{
+        entities.forEach((name,def)->{
+            Object slots=Json.need(Json.map(state.get("entities")),name);
             var fields=definitions(Json.need(def,"fields"));for(var e:Json.map(slots).entrySet()){
                 var row=Json.map(e.getValue());if(!Set.of("FREE","LIVE","RETIRED").contains(Json.str(row.get("$lifecycle")))||!e.getKey().equals(row.get("$handle")))throw Json.bad("ENTITY_LIFECYCLE",e.getKey());
                 fields.forEach((field,d)->validateValue(d,row.get(field),"/entities/"+name+"/"+e.getKey()+"/"+field));
-            }return slots;
-        }));
+            }
+        });
         for(Object c:constraints)if(!Json.bool(evaluate(c,state,Map.of())))throw Json.bad("MODEL_CONTRADICTION","State violates a declared constraint");
     }
     private void checkProperties(Map<String,Object> state,String witness){for(Property p:properties)if(!Json.bool(evaluate(p.expression(),state,Map.of())))throw Json.bad("MODEL_INVARIANT",p.id()+" at "+witness);}
@@ -171,9 +178,20 @@ public final class DomainModel {
         if(m.containsKey("param")){String k=Json.str(m.get("param"));if(!args.containsKey(k))throw Json.bad("UNKNOWN_PARAMETER",k);return args.get(k);}
         if(m.containsKey("var")){
             String path=Json.str(m.get("var"));var matcher=PLACEHOLDER.matcher(path);var b=new StringBuilder();while(matcher.find()){String p=matcher.group(1);if(!args.containsKey(p))throw Json.bad("UNKNOWN_PARAMETER",p);matcher.appendReplacement(b,Json.identifier(args.get(p)));}matcher.appendTail(b);
-            Object v=Json.at(state,b.toString());if(v==Json.MISSING)throw Json.bad("UNKNOWN_VARIABLE",b.toString());return v;
+            String resolved=b.toString();var tokens=Json.pointer(resolved);
+            if(tokens.size()>=4&&tokens.getFirst().equals("entities")&&!tokens.get(3).startsWith("$")){
+                String lifecycle="/entities/"+tokens.get(1)+"/"+tokens.get(2)+"/$lifecycle";
+                if(!"LIVE".equals(Json.at(state,lifecycle)))throw Json.bad("ENTITY_ACCESS","Only LIVE entity fields can be read");
+            }
+            Object v=Json.at(state,resolved);if(v==Json.MISSING)throw Json.bad("UNKNOWN_VARIABLE",b.toString());return v;
         }
-        String operator=Json.str(m.get("op"));var values=Json.list(m.get("args")).stream().map(x->evaluate(x,state,args,work)).toList();Object a=values.getFirst(),b=values.size()>1?values.get(1):null;
+        String operator=Json.str(m.get("op"));var expressionArgs=Json.list(m.get("args"));
+        if(Set.of("and","or","implies").contains(operator)){
+            boolean left=Json.bool(evaluate(expressionArgs.getFirst(),state,args,work));
+            if(operator.equals("and")&&!left)return false;if(operator.equals("or")&&left)return true;if(operator.equals("implies")&&!left)return true;
+            return Json.bool(evaluate(expressionArgs.get(1),state,args,work));
+        }
+        var values=Json.list(m.get("args")).stream().map(x->evaluate(x,state,args,work)).toList();Object a=values.getFirst(),b=values.size()>1?values.get(1):null;
         return switch(operator){
             case "eq"->Json.equal(a,b);case "ne"->!Json.equal(a,b);
             case "le"->Json.number(a).compareTo(Json.number(b))<=0;case "lt"->Json.number(a).compareTo(Json.number(b))<0;case "ge"->Json.number(a).compareTo(Json.number(b))>=0;case "gt"->Json.number(a).compareTo(Json.number(b))>0;
@@ -192,7 +210,7 @@ public final class DomainModel {
         if(at==names.size()){out.add(new TreeMap<>(chosen));return;}String name=names.get(at);for(Object v:Json.list(definitions.get(name).get("values"))){chosen.put(name,v);parameterProduct(names,definitions,at+1,chosen,out);}chosen.remove(name);
     }
     public List<Transition> successors(Map<String,Object> state){
-        var result=new ArrayList<Transition>();for(Operation o:operations)for(Map<String,Object> args:arguments(o)){
+        var result=new ArrayList<Transition>();long retained=0;for(Operation o:operations)for(Map<String,Object> args:arguments(o)){
             if(!Json.bool(evaluate(o.precondition(),state,args)))continue;
             var enabled=o.outcomes().stream().filter(x->Json.bool(evaluate(x.guard(),state,args))).toList();
             if(enabled.size()!=1)throw Json.bad(enabled.isEmpty()?"MODEL_INCOMPLETE":"OUTCOME_OVERLAP",o.id()+" args="+Json.canonical(args)+" state="+Json.canonical(state));
@@ -205,8 +223,13 @@ public final class DomainModel {
             if(state.containsKey("entities"))for(var type:Json.map(state.get("entities")).entrySet())for(var slot:Json.map(type.getValue()).entrySet()){
                 String path="/entities/"+type.getKey()+"/"+slot.getKey()+"/$lifecycle";String before=Json.str(Json.at(state,path)),after=Json.str(Json.at(next,path));
                 if(before.equals("RETIRED")&&!after.equals("RETIRED")||before.equals("LIVE")&&after.equals("FREE"))throw Json.bad("ENTITY_LIFECYCLE",path);
+                String prefix="/entities/"+type.getKey()+"/"+slot.getKey()+"/";
+                boolean fieldsChanged=replacements.keySet().stream().anyMatch(p->p.startsWith(prefix)&&!p.equals(path));
+                if(fieldsChanged&&!before.equals("LIVE")&&!after.equals("LIVE"))throw Json.bad("ENTITY_ACCESS","Only allocation or LIVE entities accept field changes");
             }
             validateState(next);checkProperties(next,o.id()+" "+Json.canonical(args));
+            retained+=Json.canonical(next).length()*4L+1024;
+            if(retained>32L*1024*1024||result.size()>=10000)throw Json.bad("SUCCESSOR_BUDGET","Enabled successor set exceeds bounded profile; narrow parameter domains");
             result.add(new Transition(o.id(),outcome.id(),args,state,next,outcome.events()));
         }return result;
     }

@@ -1,0 +1,733 @@
+{
+  "schemaVersion": 1,
+  "id": "orders-live",
+  "version": "1.0",
+  "description": "Finite single-aggregate distributed acceptance model. Integer amounts are minor currency units. Macro capabilities are explicit lab operations.",
+  "bounds": {
+    "maxEntities": 0,
+    "maxSteps": 10,
+    "maxStates": 10000
+  },
+  "variables": {
+    "state": {
+      "type": "ENUM",
+      "initial": "NEW",
+      "values": [
+        "NEW",
+        "CREATED",
+        "PAID",
+        "CANCELLED"
+      ]
+    },
+    "units": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 3,
+      "initial": 0
+    },
+    "price": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "captured": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 300,
+      "initial": 0
+    },
+    "refunded": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 300,
+      "initial": 0
+    },
+    "reserved": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 3,
+      "initial": 0
+    },
+    "paymentRetried": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "cancelRetried": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "eventDuplicated": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "events": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 3,
+      "initial": 0
+    },
+    "applications": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 3,
+      "initial": 0
+    },
+    "negativeChecked": {
+      "type": "BOOLEAN",
+      "initial": false
+    }
+  },
+  "entities": {},
+  "operations": [
+    {
+      "id": "CREATE",
+      "parameters": {
+        "units": {
+          "type": "INTEGER",
+          "values": [
+            1,
+            3
+          ]
+        },
+        "price": {
+          "type": "INTEGER",
+          "values": [
+            1,
+            100
+          ]
+        }
+      },
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "NEW"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CREATED"
+            },
+            "/units": {
+              "param": "units"
+            },
+            "/price": {
+              "param": "price"
+            },
+            "/reserved": {
+              "param": "units"
+            },
+            "/events": {
+              "literal": 1
+            },
+            "/applications": {
+              "literal": 1
+            }
+          },
+          "result": {},
+          "events": [
+            "CREATED"
+          ]
+        }
+      ],
+      "reads": [
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/units",
+        "/price",
+        "/reserved",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "create",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "PAY",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "CREATED"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "PAID"
+            },
+            "/captured": {
+              "op": "mul",
+              "args": [
+                {
+                  "var": "/units"
+                },
+                {
+                  "var": "/price"
+                }
+              ]
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": [
+            "PAID"
+          ]
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/price",
+        "/state",
+        "/units"
+      ],
+      "writes": [
+        "/state",
+        "/captured",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "pay",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RETRY_PAY",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "PAID"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/paymentRetried"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/paymentRetried": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/paymentRetried",
+        "/state"
+      ],
+      "writes": [
+        "/paymentRetried"
+      ],
+      "bindingId": "retry_pay",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CANCEL",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "PAID"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CANCELLED"
+            },
+            "/refunded": {
+              "var": "/captured"
+            },
+            "/reserved": {
+              "literal": 0
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": [
+            "CANCELLED"
+          ]
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/captured",
+        "/events",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/refunded",
+        "/reserved",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "cancel",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RETRY_CANCEL",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/cancelRetried"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/cancelRetried": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/cancelRetried",
+        "/state"
+      ],
+      "writes": [
+        "/cancelRetried"
+      ],
+      "bindingId": "retry_cancel",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "DUPLICATE_EVENT",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "ne",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "NEW"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/eventDuplicated"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/eventDuplicated": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/eventDuplicated",
+        "/state"
+      ],
+      "writes": [
+        "/eventDuplicated"
+      ],
+      "bindingId": "duplicate_event",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "INVALID_PAY",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CREATED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/negativeChecked"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "rejected",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/negativeChecked": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/negativeChecked",
+        "/state"
+      ],
+      "writes": [
+        "/negativeChecked"
+      ],
+      "bindingId": "invalid_pay",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "op": "ge",
+      "args": [
+        {
+          "var": "/captured"
+        },
+        {
+          "var": "/refunded"
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "orders-capture-exact",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "in",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": [
+                  "PAID",
+                  "CANCELLED"
+                ]
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/captured"
+              },
+              {
+                "op": "mul",
+                "args": [
+                  {
+                    "var": "/units"
+                  },
+                  {
+                    "var": "/price"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "orders-capture-exact"
+    },
+    {
+      "id": "orders-refund-exact",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/refunded"
+              },
+              {
+                "var": "/captured"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "orders-refund-exact"
+    },
+    {
+      "id": "orders-reserve-release",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/reserved"
+              },
+              {
+                "literal": 0
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "orders-reserve-release"
+    },
+    {
+      "id": "orders-event-dedup",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/applications"
+          },
+          {
+            "var": "/events"
+          }
+        ]
+      },
+      "oracleBindingId": "orders-event-dedup"
+    },
+    {
+      "id": "model-postcondition",
+      "expression": {
+        "literal": true
+      },
+      "oracleBindingId": "model-postcondition"
+    }
+  ],
+  "goals": [
+    {
+      "id": "paid-cancel-retry",
+      "predicate": {
+        "op": "and",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "/state"
+                  },
+                  {
+                    "literal": "CANCELLED"
+                  }
+                ]
+              },
+              {
+                "var": "/paymentRetried"
+              }
+            ]
+          },
+          {
+            "var": "/cancelRetried"
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-observed",
+      "predicate": {
+        "var": "/eventDuplicated"
+      }
+    },
+    {
+      "id": "negative-observed",
+      "predicate": {
+        "var": "/negativeChecked"
+      }
+    }
+  ],
+  "coverage": {
+    "metrics": [
+      "STATES",
+      "TRANSITIONS",
+      "OUTCOMES",
+      "TRANSITION_PAIRS",
+      "PARAMETER_CLASSES",
+      "GOALS",
+      "ORACLES"
+    ],
+    "historyDepth": 1
+  }
+}

@@ -56,6 +56,11 @@ public final class Json {
         if(value instanceof Map<?,?>){var result=new TreeMap<String,Object>();map(value).forEach((k,v)->result.put(k,copy(v)));return result;}
         if(value instanceof List<?> l)return new ArrayList<>(l.stream().map(Json::copy).toList());return value;
     }
+    public static Object freeze(Object value) {
+        if(value instanceof Map<?,?>){var result=new TreeMap<String,Object>();map(value).forEach((k,v)->result.put(k,freeze(v)));return Collections.unmodifiableMap(result);}
+        if(value instanceof Collection<?> values){var result=new ArrayList<Object>();for(Object v:values)result.add(freeze(v));return Collections.unmodifiableList(result);}
+        return value;
+    }
     public static boolean equal(Object a,Object b) {
         if(a instanceof Number&&b instanceof Number)return number(a).compareTo(number(b))==0;
         if(a instanceof Map<?,?>&&b instanceof Map<?,?>){var x=map(a);var y=map(b);return x.keySet().equals(y.keySet())&&x.keySet().stream().allMatch(k->equal(x.get(k),y.get(k)));}
@@ -76,13 +81,15 @@ public final class Json {
     }
     public static void replace(Object root,String path,Object value) {
         var parts=pointer(path);if(parts.isEmpty())throw bad("EFFECT","Root replacement forbidden");Object parent=root;
-        for(String p:parts.subList(0,parts.size()-1)){if(!(parent instanceof Map<?,?>)||!map(parent).containsKey(p))throw bad("EFFECT","Unknown target "+path);parent=map(parent).get(p);}
-        String key=parts.getLast();if(!(parent instanceof Map<?,?>)||!map(parent).containsKey(key))throw bad("EFFECT","Unknown target "+path);map(parent).put(key,copy(value));
+        for(String p:parts.subList(0,parts.size()-1)){parent=at(parent,"/"+p.replace("~","~0").replace("/","~1"));if(parent==MISSING)throw bad("EFFECT","Unknown target "+path);}
+        String key=parts.getLast();if(parent instanceof Map<?,?>&&map(parent).containsKey(key)){map(parent).put(key,copy(value));return;}
+        if(parent instanceof List<?> && key.matches("0|[1-9][0-9]{0,5}")){int index=Integer.parseInt(key);if(index<list(parent).size()){list(parent).set(index,copy(value));return;}}
+        throw bad("EFFECT","Unknown target "+path);
     }
     public static String canonical(Object value) { var b=new StringBuilder();write(value,b,0);return b.toString(); }
     public static String digest(Object value) { return sha(canonical(value).getBytes(StandardCharsets.UTF_8)); }
     public static String sha(byte[] bytes) { try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}catch(NoSuchAlgorithmException ex){throw new IllegalStateException(ex);} }
-    public static void writeNew(Path path,Object value)throws IOException { Files.createDirectories(path.toAbsolutePath().getParent());Files.writeString(path,canonical(value)+"\n",StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW); }
+    public static void writeNew(Path path,Object value)throws IOException {byte[] bytes=(canonical(value)+"\n").getBytes(StandardCharsets.UTF_8);if(bytes.length>MAX_BYTES)throw bad("OUTPUT_LIMIT","JSON exceeds the 4 MiB file budget");Files.createDirectories(path.toAbsolutePath().getParent());Files.write(path,bytes,StandardOpenOption.CREATE_NEW);}
     private static void write(Object v,StringBuilder b,int depth) {
         if(depth>64)throw bad("DEPTH","Serialization depth exceeded");
         if(v==null){b.append("null");return;}if(v instanceof Boolean){b.append(v);return;}

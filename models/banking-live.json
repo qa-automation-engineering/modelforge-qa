@@ -1,0 +1,671 @@
+{
+  "schemaVersion": 1,
+  "id": "banking-live",
+  "version": "1.0",
+  "description": "Finite single-aggregate distributed acceptance model. Integer amounts are minor currency units. Macro capabilities are explicit lab operations.",
+  "bounds": {
+    "maxEntities": 0,
+    "maxSteps": 7,
+    "maxStates": 10000
+  },
+  "variables": {
+    "state": {
+      "type": "ENUM",
+      "initial": "NEW",
+      "values": [
+        "NEW",
+        "FUNDED",
+        "TRANSFERRED",
+        "CONCURRENT"
+      ]
+    },
+    "funding": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100000,
+      "initial": 0
+    },
+    "debit": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100000,
+      "initial": 0
+    },
+    "credit": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100000,
+      "initial": 0
+    },
+    "transfers": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "projected": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "retried": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "ackLost": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "eventDuplicated": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "negativeChecked": {
+      "type": "BOOLEAN",
+      "initial": false
+    }
+  },
+  "entities": {},
+  "operations": [
+    {
+      "id": "INIT",
+      "parameters": {
+        "funding": {
+          "type": "INTEGER",
+          "values": [
+            1000,
+            100000
+          ]
+        }
+      },
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "NEW"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "FUNDED"
+            },
+            "/funding": {
+              "param": "funding"
+            },
+            "/debit": {
+              "param": "funding"
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/funding",
+        "/debit"
+      ],
+      "bindingId": "init",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "TRANSFER",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "FUNDED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/funding"
+              },
+              {
+                "literal": 100000
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "TRANSFERRED"
+            },
+            "/debit": {
+              "literal": 99900
+            },
+            "/credit": {
+              "literal": 100
+            },
+            "/transfers": {
+              "literal": 1
+            },
+            "/projected": {
+              "literal": 1
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/funding",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/debit",
+        "/credit",
+        "/transfers",
+        "/projected"
+      ],
+      "bindingId": "transfer",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "TRANSFER_WITH_LOST_ACK",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "FUNDED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/funding"
+              },
+              {
+                "literal": 100000
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "TRANSFERRED"
+            },
+            "/debit": {
+              "literal": 99900
+            },
+            "/credit": {
+              "literal": 100
+            },
+            "/transfers": {
+              "literal": 1
+            },
+            "/projected": {
+              "literal": 1
+            },
+            "/ackLost": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/funding",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/debit",
+        "/credit",
+        "/transfers",
+        "/projected",
+        "/ackLost"
+      ],
+      "bindingId": "transfer_with_lost_ack",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RETRY_SAME_KEY",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "TRANSFERRED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/retried"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/retried": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/retried",
+        "/state"
+      ],
+      "writes": [
+        "/retried"
+      ],
+      "bindingId": "retry_same_key",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "DUPLICATE_EVENT",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "TRANSFERRED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/eventDuplicated"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/eventDuplicated": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/eventDuplicated",
+        "/state"
+      ],
+      "writes": [
+        "/eventDuplicated"
+      ],
+      "bindingId": "duplicate_event",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CONCURRENT_DEBITS",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "FUNDED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/funding"
+              },
+              {
+                "literal": 1000
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CONCURRENT"
+            },
+            "/debit": {
+              "literal": 0
+            },
+            "/credit": {
+              "literal": 1000
+            },
+            "/transfers": {
+              "literal": 10
+            },
+            "/projected": {
+              "literal": 10
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/funding",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/debit",
+        "/credit",
+        "/transfers",
+        "/projected"
+      ],
+      "bindingId": "concurrent_debits",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "INSUFFICIENT_FUNDS",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "FUNDED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/negativeChecked"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "rejected",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/negativeChecked": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/negativeChecked",
+        "/state"
+      ],
+      "writes": [
+        "/negativeChecked"
+      ],
+      "bindingId": "insufficient_funds",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "literal": true
+    }
+  ],
+  "invariants": [
+    {
+      "id": "bank-money-conservation",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "var": "/debit"
+              },
+              {
+                "var": "/credit"
+              }
+            ]
+          },
+          {
+            "var": "/funding"
+          }
+        ]
+      },
+      "oracleBindingId": "bank-money-conservation"
+    },
+    {
+      "id": "bank-single-effect",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "TRANSFERRED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/transfers"
+              },
+              {
+                "literal": 1
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "bank-single-effect"
+    },
+    {
+      "id": "bank-ledger-projection",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/transfers"
+          },
+          {
+            "var": "/projected"
+          }
+        ]
+      },
+      "oracleBindingId": "bank-ledger-projection"
+    },
+    {
+      "id": "bank-nonnegative",
+      "expression": {
+        "op": "ge",
+        "args": [
+          {
+            "var": "/debit"
+          },
+          {
+            "literal": 0
+          }
+        ]
+      },
+      "oracleBindingId": "bank-nonnegative"
+    },
+    {
+      "id": "model-postcondition",
+      "expression": {
+        "literal": true
+      },
+      "oracleBindingId": "model-postcondition"
+    }
+  ],
+  "goals": [
+    {
+      "id": "lost-ack-retry",
+      "predicate": {
+        "op": "and",
+        "args": [
+          {
+            "var": "/ackLost"
+          },
+          {
+            "var": "/retried"
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-key-retry",
+      "predicate": {
+        "var": "/retried"
+      }
+    },
+    {
+      "id": "duplicate-observed",
+      "predicate": {
+        "var": "/eventDuplicated"
+      }
+    },
+    {
+      "id": "concurrency",
+      "predicate": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "CONCURRENT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "negative-observed",
+      "predicate": {
+        "var": "/negativeChecked"
+      }
+    }
+  ],
+  "coverage": {
+    "metrics": [
+      "STATES",
+      "TRANSITIONS",
+      "OUTCOMES",
+      "TRANSITION_PAIRS",
+      "PARAMETER_CLASSES",
+      "GOALS",
+      "ORACLES"
+    ],
+    "historyDepth": 1
+  }
+}

@@ -1,0 +1,1026 @@
+{
+  "schemaVersion": 1,
+  "id": "subscriptions-live",
+  "version": "1.0",
+  "description": "Finite single-aggregate distributed acceptance model. Integer amounts are minor currency units. Macro capabilities are explicit lab operations.",
+  "bounds": {
+    "maxEntities": 0,
+    "maxSteps": 12,
+    "maxStates": 10000
+  },
+  "variables": {
+    "state": {
+      "type": "ENUM",
+      "initial": "NEW",
+      "values": [
+        "NEW",
+        "CREATED",
+        "ACTIVE",
+        "SUSPENDED",
+        "CANCELLED"
+      ]
+    },
+    "price": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "captured": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 200,
+      "initial": 0
+    },
+    "refunded": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 200,
+      "initial": 0
+    },
+    "periods": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 2,
+      "initial": 0
+    },
+    "plan": {
+      "type": "ENUM",
+      "initial": "BASIC",
+      "values": [
+        "BASIC",
+        "PRO"
+      ]
+    },
+    "entitlement": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "renewed": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "renewRetried": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "suspended": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "restored": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "eventDuplicated": {
+      "type": "BOOLEAN",
+      "initial": false
+    },
+    "events": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 7,
+      "initial": 0
+    },
+    "applications": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 7,
+      "initial": 0
+    },
+    "negativeChecked": {
+      "type": "BOOLEAN",
+      "initial": false
+    }
+  },
+  "entities": {},
+  "operations": [
+    {
+      "id": "CREATE",
+      "parameters": {
+        "price": {
+          "type": "INTEGER",
+          "values": [
+            1,
+            100
+          ]
+        }
+      },
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "NEW"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CREATED"
+            },
+            "/price": {
+              "param": "price"
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/price",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "create",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "ACTIVATE",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "CREATED"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "ACTIVE"
+            },
+            "/entitlement": {
+              "literal": true
+            },
+            "/captured": {
+              "var": "/price"
+            },
+            "/periods": {
+              "literal": 1
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/price",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/entitlement",
+        "/captured",
+        "/periods",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "activate",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RENEW",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "ACTIVE"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/renewed"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/renewed": {
+              "literal": true
+            },
+            "/periods": {
+              "literal": 2
+            },
+            "/captured": {
+              "op": "mul",
+              "args": [
+                {
+                  "var": "/price"
+                },
+                {
+                  "literal": 2
+                }
+              ]
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/price",
+        "/renewed",
+        "/state"
+      ],
+      "writes": [
+        "/renewed",
+        "/periods",
+        "/captured",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "renew",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RETRY_RENEW",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "/state"
+                  },
+                  {
+                    "literal": "ACTIVE"
+                  }
+                ]
+              },
+              {
+                "var": "/renewed"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/renewRetried"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/renewRetried": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/renewRetried",
+        "/renewed",
+        "/state"
+      ],
+      "writes": [
+        "/renewRetried"
+      ],
+      "bindingId": "retry_renew",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CHANGE_PLAN",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "ACTIVE"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/plan"
+              },
+              {
+                "literal": "BASIC"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/plan": {
+              "literal": "PRO"
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/plan",
+        "/state"
+      ],
+      "writes": [
+        "/plan",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "change_plan",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "SUSPEND",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "ACTIVE"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/suspended"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "SUSPENDED"
+            },
+            "/suspended": {
+              "literal": true
+            },
+            "/entitlement": {
+              "literal": false
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/state",
+        "/suspended"
+      ],
+      "writes": [
+        "/state",
+        "/suspended",
+        "/entitlement",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "suspend",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "RESTORE",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "SUSPENDED"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "ACTIVE"
+            },
+            "/restored": {
+              "literal": true
+            },
+            "/entitlement": {
+              "literal": true
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/events",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/restored",
+        "/entitlement",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "restore",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "CANCEL",
+      "parameters": {},
+      "precondition": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/state"
+          },
+          {
+            "literal": "ACTIVE"
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/state": {
+              "literal": "CANCELLED"
+            },
+            "/entitlement": {
+              "literal": false
+            },
+            "/refunded": {
+              "var": "/captured"
+            },
+            "/events": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/events"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            },
+            "/applications": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "/applications"
+                },
+                {
+                  "literal": 1
+                }
+              ]
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/applications",
+        "/captured",
+        "/events",
+        "/state"
+      ],
+      "writes": [
+        "/state",
+        "/entitlement",
+        "/refunded",
+        "/events",
+        "/applications"
+      ],
+      "bindingId": "cancel",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "DUPLICATE_EVENT",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "ne",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "NEW"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/eventDuplicated"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "success",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/eventDuplicated": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/eventDuplicated",
+        "/state"
+      ],
+      "writes": [
+        "/eventDuplicated"
+      ],
+      "bindingId": "duplicate_event",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    },
+    {
+      "id": "INVALID_RENEW",
+      "parameters": {},
+      "precondition": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CREATED"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "var": "/negativeChecked"
+              }
+            ]
+          }
+        ]
+      },
+      "outcomes": [
+        {
+          "id": "rejected",
+          "guard": {
+            "literal": true
+          },
+          "effects": {
+            "/negativeChecked": {
+              "literal": true
+            }
+          },
+          "result": {},
+          "events": []
+        }
+      ],
+      "reads": [
+        "/negativeChecked",
+        "/state"
+      ],
+      "writes": [
+        "/negativeChecked"
+      ],
+      "bindingId": "invalid_renew",
+      "idempotency": {
+        "mode": "STATE"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "op": "ge",
+      "args": [
+        {
+          "var": "/captured"
+        },
+        {
+          "var": "/refunded"
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "subscriptions-capture-exact",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/captured"
+          },
+          {
+            "op": "mul",
+            "args": [
+              {
+                "var": "/price"
+              },
+              {
+                "var": "/periods"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "subscriptions-capture-exact"
+    },
+    {
+      "id": "subscriptions-entitlement",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/entitlement"
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "ACTIVE"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "subscriptions-entitlement"
+    },
+    {
+      "id": "subscriptions-refund-exact",
+      "expression": {
+        "op": "implies",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/refunded"
+              },
+              {
+                "var": "/captured"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "subscriptions-refund-exact"
+    },
+    {
+      "id": "subscriptions-event-dedup",
+      "expression": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/applications"
+          },
+          {
+            "var": "/events"
+          }
+        ]
+      },
+      "oracleBindingId": "subscriptions-event-dedup"
+    },
+    {
+      "id": "model-postcondition",
+      "expression": {
+        "literal": true
+      },
+      "oracleBindingId": "model-postcondition"
+    }
+  ],
+  "goals": [
+    {
+      "id": "renew-retry-cancel",
+      "predicate": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/state"
+              },
+              {
+                "literal": "CANCELLED"
+              }
+            ]
+          },
+          {
+            "var": "/renewRetried"
+          }
+        ]
+      }
+    },
+    {
+      "id": "suspend-restore",
+      "predicate": {
+        "var": "/restored"
+      }
+    },
+    {
+      "id": "plan-changed",
+      "predicate": {
+        "op": "eq",
+        "args": [
+          {
+            "var": "/plan"
+          },
+          {
+            "literal": "PRO"
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-observed",
+      "predicate": {
+        "var": "/eventDuplicated"
+      }
+    },
+    {
+      "id": "negative-observed",
+      "predicate": {
+        "var": "/negativeChecked"
+      }
+    }
+  ],
+  "coverage": {
+    "metrics": [
+      "STATES",
+      "TRANSITIONS",
+      "OUTCOMES",
+      "TRANSITION_PAIRS",
+      "PARAMETER_CLASSES",
+      "GOALS",
+      "ORACLES"
+    ],
+    "historyDepth": 1
+  }
+}
