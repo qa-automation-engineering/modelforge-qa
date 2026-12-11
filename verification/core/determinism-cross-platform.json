@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "status": "CANONICAL_ARTIFACTS_BYTE_IDENTICAL",
+  "runs": 360,
+  "models": 3,
+  "seedsPerModel": 20,
+  "strategies": 6,
+  "scope": "All canonical generation suite files and order, compared by complete verified file inventories",
+  "reportCanonicalSha256": "e7638dfab619508350883774ee45fa22327bdad193cd428b54d51d4774efcc44",
+  "sourceCheckpoint": "b007dc130bf4b0aa13d1fb6ae75afc64e1aef654",
+  "targetExecutionClaimed": false
+}
