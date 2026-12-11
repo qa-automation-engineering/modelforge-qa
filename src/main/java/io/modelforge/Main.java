@@ -39,7 +39,7 @@ Generated cases never imply application execution.
             case "verify"->{
                 allowed(options,"bundle","causalqa-jar","jar-sha256");Path bundle=Path.of(required(options,"bundle"));
                 if(Files.exists(bundle.resolve("execution-index.json"))){Object result=CampaignVerifier.verify(bundle,Path.of(required(options,"causalqa-jar")),required(options,"jar-sha256"));System.out.println(Json.canonical(result));return (int)Json.integer(Json.at(result,"/exit"));}
-                verify(bundle);System.out.println("SUITE_STRUCTURE_AND_MODEL_PATHS_VERIFIED; LIVE_EXECUTION_NOT_CLAIMED");return 0;
+                try{verify(bundle);}catch(IllegalArgumentException ex){throw new IOException("SUITE_EVIDENCE_INVALID: "+ex.getMessage(),ex);}System.out.println("SUITE_STRUCTURE_AND_MODEL_PATHS_VERIFIED; LIVE_EXECUTION_NOT_CLAIMED");return 0;
             }
             case "report"->{
                 allowed(options,"bundle","campaign","out","causalqa-jar","jar-sha256");if(options.containsKey("bundle")&&options.containsKey("campaign"))throw Json.bad("ARGUMENT","Choose one --bundle or --campaign");Path bundle=Path.of(options.containsKey("bundle")?options.get("bundle"):required(options,"campaign"));Object summary=null;

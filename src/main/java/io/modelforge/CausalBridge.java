@@ -28,10 +28,10 @@ public final class CausalBridge {
         var cases=all.stream().filter(c->caseId==null||caseId.equals(c.get("id"))).toList();if(cases.isEmpty())throw Json.bad("CASE_ID","No matching generated case");
         var compilers=new TreeMap<String,Object>();
         // Preflight ALL exports, not just the first one; none of these pure calls constructs a transport.
-        for(var test:all){if(cancelled.get()||System.nanoTime()>=deadline)throw Json.bad("PREFLIGHT_BUDGET","Cancelled or deadline reached before execution");String id=Json.str(test.get("id"));Path paths=suite.resolve("cases").resolve(id);
-            compilers.put(id,CausalProbe.compile(jar,paths.resolve("scenario.json"),paths.resolve("policy.json"),profile));
-            if(profile.equals("workflow-v2"))CausalProbe.environments(jar,paths.resolve("scenario.json"),baselineEnvironment,candidateEnvironment);
-        }
+        try(var compiler=new CausalProbe.Session(jar)){for(var test:all){if(cancelled.get()||System.nanoTime()>=deadline)throw Json.bad("PREFLIGHT_BUDGET","Cancelled or deadline reached before execution");String id=Json.str(test.get("id"));Path paths=suite.resolve("cases").resolve(id);
+            compilers.put(id,compiler.compile(paths.resolve("scenario.json"),paths.resolve("policy.json"),profile));
+            if(profile.equals("workflow-v2"))compiler.environments(paths.resolve("scenario.json"),baselineEnvironment,candidateEnvironment);
+        }}
         Path dest=output.toAbsolutePath().normalize();if(Files.exists(dest,LinkOption.NOFOLLOW_LINKS))throw Json.bad("OUTPUT_EXISTS","Campaign requires a new directory");Files.createDirectories(dest);
         Json.writeNew(dest.resolve("compatibility-lock.json"),admitted);
         EvidenceFiles.copyTree(suite,dest.resolve("suite"));var records=new ArrayList<Object>();var selected=new HashSet<String>();cases.forEach(c->selected.add(Json.str(c.get("id"))));

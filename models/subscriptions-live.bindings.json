@@ -758,8 +758,10 @@
                                                                     "path": "/body/state/state"
                                                                   },
                                                                   {
-                                                                    "$mf": "expected",
-                                                                    "path": "/state"
+                                                                    "literal": {
+                                                                      "$mf": "expected",
+                                                                      "path": "/state"
+                                                                    }
                                                                   }
                                                                 ]
                                                               },
@@ -775,8 +777,10 @@
                                                                     "path": "/body/state/price"
                                                                   },
                                                                   {
-                                                                    "$mf": "expected",
-                                                                    "path": "/price"
+                                                                    "literal": {
+                                                                      "$mf": "expected",
+                                                                      "path": "/price"
+                                                                    }
                                                                   }
                                                                 ]
                                                               }
@@ -794,8 +798,10 @@
                                                                 "path": "/body/state/captured"
                                                               },
                                                               {
-                                                                "$mf": "expected",
-                                                                "path": "/captured"
+                                                                "literal": {
+                                                                  "$mf": "expected",
+                                                                  "path": "/captured"
+                                                                }
                                                               }
                                                             ]
                                                           }
@@ -813,8 +819,10 @@
                                                             "path": "/body/state/refunded"
                                                           },
                                                           {
-                                                            "$mf": "expected",
-                                                            "path": "/refunded"
+                                                            "literal": {
+                                                              "$mf": "expected",
+                                                              "path": "/refunded"
+                                                            }
                                                           }
                                                         ]
                                                       }
@@ -832,8 +840,10 @@
                                                         "path": "/body/state/periods"
                                                       },
                                                       {
-                                                        "$mf": "expected",
-                                                        "path": "/periods"
+                                                        "literal": {
+                                                          "$mf": "expected",
+                                                          "path": "/periods"
+                                                        }
                                                       }
                                                     ]
                                                   }
@@ -851,8 +861,10 @@
                                                     "path": "/body/state/plan"
                                                   },
                                                   {
-                                                    "$mf": "expected",
-                                                    "path": "/plan"
+                                                    "literal": {
+                                                      "$mf": "expected",
+                                                      "path": "/plan"
+                                                    }
                                                   }
                                                 ]
                                               }
@@ -870,8 +882,10 @@
                                                 "path": "/body/state/entitlement"
                                               },
                                               {
-                                                "$mf": "expected",
-                                                "path": "/entitlement"
+                                                "literal": {
+                                                  "$mf": "expected",
+                                                  "path": "/entitlement"
+                                                }
                                               }
                                             ]
                                           }
@@ -889,8 +903,10 @@
                                             "path": "/body/state/renewed"
                                           },
                                           {
-                                            "$mf": "expected",
-                                            "path": "/renewed"
+                                            "literal": {
+                                              "$mf": "expected",
+                                              "path": "/renewed"
+                                            }
                                           }
                                         ]
                                       }
@@ -908,8 +924,10 @@
                                         "path": "/body/state/renewRetried"
                                       },
                                       {
-                                        "$mf": "expected",
-                                        "path": "/renewRetried"
+                                        "literal": {
+                                          "$mf": "expected",
+                                          "path": "/renewRetried"
+                                        }
                                       }
                                     ]
                                   }
@@ -927,8 +945,10 @@
                                     "path": "/body/state/suspended"
                                   },
                                   {
-                                    "$mf": "expected",
-                                    "path": "/suspended"
+                                    "literal": {
+                                      "$mf": "expected",
+                                      "path": "/suspended"
+                                    }
                                   }
                                 ]
                               }
@@ -946,8 +966,10 @@
                                 "path": "/body/state/restored"
                               },
                               {
-                                "$mf": "expected",
-                                "path": "/restored"
+                                "literal": {
+                                  "$mf": "expected",
+                                  "path": "/restored"
+                                }
                               }
                             ]
                           }
@@ -965,8 +987,10 @@
                             "path": "/body/state/eventDuplicated"
                           },
                           {
-                            "$mf": "expected",
-                            "path": "/eventDuplicated"
+                            "literal": {
+                              "$mf": "expected",
+                              "path": "/eventDuplicated"
+                            }
                           }
                         ]
                       }
@@ -984,8 +1008,10 @@
                         "path": "/body/state/events"
                       },
                       {
-                        "$mf": "expected",
-                        "path": "/events"
+                        "literal": {
+                          "$mf": "expected",
+                          "path": "/events"
+                        }
                       }
                     ]
                   }
@@ -1003,8 +1029,10 @@
                     "path": "/body/state/applications"
                   },
                   {
-                    "$mf": "expected",
-                    "path": "/applications"
+                    "literal": {
+                      "$mf": "expected",
+                      "path": "/applications"
+                    }
                   }
                 ]
               }
@@ -1022,8 +1050,10 @@
                 "path": "/body/state/negativeChecked"
               },
               {
-                "$mf": "expected",
-                "path": "/negativeChecked"
+                "literal": {
+                  "$mf": "expected",
+                  "path": "/negativeChecked"
+                }
               }
             ]
           }

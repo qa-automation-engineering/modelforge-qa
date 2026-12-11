@@ -59,7 +59,7 @@ def binding(model):
  for invariant in model['invariants']:
   oracles[invariant['id']]={'operationBindings':list(operations),'expression':observed(invariant['expression']),'requiredObservations':[{'$mf':'observation','key':'snapshot','suffix':'recorded'}]}
  # Model postconditions prevent identical-but-wrong baseline/candidate and preserve intermediate history.
- post='model-postcondition';checks=[{'op':'eq','args':[{'observation':{'$mf':'observation','key':'snapshot','suffix':'recorded'},'path':'/body/state/'+name},{'$mf':'expected','path':'/'+name}]} for name in model['variables']]
+ post='model-postcondition';checks=[{'op':'eq','args':[{'observation':{'$mf':'observation','key':'snapshot','suffix':'recorded'},'path':'/body/state/'+name},{'literal':{'$mf':'expected','path':'/'+name}}]} for name in model['variables']]
  expr=checks[0]
  for check in checks[1:]:expr={'op':'and','args':[expr,check]}
  model['invariants'].append({'id':post,'expression':L(True),'oracleBindingId':post})

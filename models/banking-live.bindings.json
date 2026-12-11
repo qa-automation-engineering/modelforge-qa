@@ -569,8 +569,10 @@
                                                 "path": "/body/state/state"
                                               },
                                               {
-                                                "$mf": "expected",
-                                                "path": "/state"
+                                                "literal": {
+                                                  "$mf": "expected",
+                                                  "path": "/state"
+                                                }
                                               }
                                             ]
                                           },
@@ -586,8 +588,10 @@
                                                 "path": "/body/state/funding"
                                               },
                                               {
-                                                "$mf": "expected",
-                                                "path": "/funding"
+                                                "literal": {
+                                                  "$mf": "expected",
+                                                  "path": "/funding"
+                                                }
                                               }
                                             ]
                                           }
@@ -605,8 +609,10 @@
                                             "path": "/body/state/debit"
                                           },
                                           {
-                                            "$mf": "expected",
-                                            "path": "/debit"
+                                            "literal": {
+                                              "$mf": "expected",
+                                              "path": "/debit"
+                                            }
                                           }
                                         ]
                                       }
@@ -624,8 +630,10 @@
                                         "path": "/body/state/credit"
                                       },
                                       {
-                                        "$mf": "expected",
-                                        "path": "/credit"
+                                        "literal": {
+                                          "$mf": "expected",
+                                          "path": "/credit"
+                                        }
                                       }
                                     ]
                                   }
@@ -643,8 +651,10 @@
                                     "path": "/body/state/transfers"
                                   },
                                   {
-                                    "$mf": "expected",
-                                    "path": "/transfers"
+                                    "literal": {
+                                      "$mf": "expected",
+                                      "path": "/transfers"
+                                    }
                                   }
                                 ]
                               }
@@ -662,8 +672,10 @@
                                 "path": "/body/state/projected"
                               },
                               {
-                                "$mf": "expected",
-                                "path": "/projected"
+                                "literal": {
+                                  "$mf": "expected",
+                                  "path": "/projected"
+                                }
                               }
                             ]
                           }
@@ -681,8 +693,10 @@
                             "path": "/body/state/retried"
                           },
                           {
-                            "$mf": "expected",
-                            "path": "/retried"
+                            "literal": {
+                              "$mf": "expected",
+                              "path": "/retried"
+                            }
                           }
                         ]
                       }
@@ -700,8 +714,10 @@
                         "path": "/body/state/ackLost"
                       },
                       {
-                        "$mf": "expected",
-                        "path": "/ackLost"
+                        "literal": {
+                          "$mf": "expected",
+                          "path": "/ackLost"
+                        }
                       }
                     ]
                   }
@@ -719,8 +735,10 @@
                     "path": "/body/state/eventDuplicated"
                   },
                   {
-                    "$mf": "expected",
-                    "path": "/eventDuplicated"
+                    "literal": {
+                      "$mf": "expected",
+                      "path": "/eventDuplicated"
+                    }
                   }
                 ]
               }
@@ -738,8 +756,10 @@
                 "path": "/body/state/negativeChecked"
               },
               {
-                "$mf": "expected",
-                "path": "/negativeChecked"
+                "literal": {
+                  "$mf": "expected",
+                  "path": "/negativeChecked"
+                }
               }
             ]
           }

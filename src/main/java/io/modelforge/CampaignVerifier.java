@@ -10,6 +10,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class CampaignVerifier {
     private CampaignVerifier(){}
     public static Object verify(Path campaign,Path executable,String expectedHash)throws IOException{
+        try{return verified(campaign,executable,expectedHash);}catch(IllegalArgumentException ex){throw new IOException("CAMPAIGN_EVIDENCE_INVALID: "+ex.getMessage(),ex);}
+    }
+    private static Object verified(Path campaign,Path executable,String expectedHash)throws IOException{
         campaign=campaign.toAbsolutePath().normalize();String campaignDigest=EvidenceFiles.verify(campaign,"campaign-v2");Path jar=CausalBridge.pin(executable,expectedHash),suite=campaign.resolve("suite");Main.verify(suite);
         var generation=Json.map(Json.read(suite.resolve("generation.json")));var binding=Json.map(Json.read(suite.resolve("bindings.json")));var index=Json.map(Json.read(campaign.resolve("execution-index.json")));var lock=Json.map(Json.read(campaign.resolve("execution-lock.json")));
         Json.keys(index,"schemaVersion","kind","modelDigest","suiteManifestDigest","targetProfile","causalqaJarSha256","candidate","results","exit");
@@ -43,15 +46,16 @@ public final class CampaignVerifier {
                 gate=ChildProcess.invoke(jar,List.of("gate","--id",bundle,"--store",temporary.resolve("store").toString()),temporary,"gate",Duration.ofNanos(Math.min(Duration.ofSeconds(30).toNanos(),remaining)),new AtomicBoolean());
             }finally{EvidenceFiles.deleteOwned(temporary);}
             var reply=Json.map(gate.document());if(!bundle.equals(reply.get("id"))||gate.exit()!=Json.integer(Json.need(record,"gateExit")))throw Json.bad("CAMPAIGN_GATE","Independent gate identity or exit differs");for(String field:List.of("status","complete","releaseAllowed","signatures"))if(!Json.equal(reply.get(field),comparison.get(field)))throw Json.bad("CAMPAIGN_GATE","Independent target analysis differs");
-            boolean complete=Boolean.TRUE.equals(comparison.get("complete"))&&completeRun(a,exported)&&completeRun(b,exported);
+            boolean ranComplete=completeRun(a,exported)&&completeRun(b,exported);
+            boolean complete=Boolean.TRUE.equals(comparison.get("complete"))&&ranComplete;
             Map<String,String> aChecks=checks(comparison.get("baselineChecks")),bChecks=checks(comparison.get("candidateChecks"));
             var mapping=Json.list(Json.at(Json.read(paths.resolve("mapping.json")),"/trace"));var expectedOracles=new HashSet<String>();var semanticByInstance=new HashMap<String,String>();
             for(Object item:mapping){var entry=Json.map(item);if(entry.containsKey("instanceInvariantId")){String instance=Json.str(entry.get("instanceInvariantId"));expectedOracles.add(instance);semanticByInstance.put(instance,Json.str(entry.get("semanticInvariantId")));}}
             if(!aChecks.keySet().equals(expectedOracles)||!bChecks.keySet().equals(expectedOracles))throw Json.bad("CAMPAIGN_ORACLES","Missing, extra or unbound oracle checks");
             boolean oracleVerified=complete&&!expectedOracles.isEmpty()&&expectedOracles.stream().allMatch(id->"PASS".equals(aChecks.get(id))&&Set.of("PASS","FAIL").contains(bChecks.get(id)));
-            if(complete)executed++;if(oracleVerified){verified++;for(String instance:expectedOracles)invariants.add(semanticByInstance.get(instance));for(Object step:Json.list(test.get("path"))){var t=Json.map(step);transitions.add(Json.str(t.get("operation"))+"/"+Json.str(t.get("outcome")));}Json.list(test.get("goals")).forEach(g->goals.add(Json.str(g)));}
+            if(ranComplete)executed++;if(oracleVerified){verified++;for(String instance:expectedOracles)invariants.add(semanticByInstance.get(instance));for(Object step:Json.list(test.get("path"))){var t=Json.map(step);transitions.add(Json.str(t.get("operation"))+"/"+Json.str(t.get("outcome")));}Json.list(test.get("goals")).forEach(g->goals.add(Json.str(g)));}
             int code=gate.exit();if(!complete||!oracleVerified)code=CausalBridge.combine(code,3);exit=CausalBridge.combine(exit,code);
-            summaries.add(Json.obj("caseId",caseId,"execution","RECORDED","bundleId",bundle,"baselineRun",a.get("runId"),"candidateRun",b.get("runId"),"status",comparison.get("status"),"complete",complete,"releaseAllowed",comparison.get("releaseAllowed"),"executed",complete,"oracleVerified",oracleVerified,"signatures",comparison.get("signatures"),"evidence",caseId+"/causalqa-evidence/"+bundle+"/report.html"));
+            summaries.add(Json.obj("caseId",caseId,"execution","RECORDED","bundleId",bundle,"baselineRun",a.get("runId"),"candidateRun",b.get("runId"),"status",comparison.get("status"),"complete",complete,"releaseAllowed",comparison.get("releaseAllowed"),"executed",ranComplete,"oracleVerified",oracleVerified,"signatures",comparison.get("signatures"),"evidence",caseId+"/causalqa-evidence/"+bundle+"/report.html"));
         }
         if(!"COMPLETE_WITHIN_BOUNDS".equals(generation.get("status")))exit=CausalBridge.combine(exit,3);
         if(exit!=Json.integer(Json.need(index,"exit")))throw Json.bad("CAMPAIGN_GATE","Recorded campaign exit differs from recomputed obligations");
