@@ -86,12 +86,22 @@ def main():
     banking.add_argument("--model-source", required=True, type=Path)
     banking.add_argument("--incidentlab", required=True, type=Path)
     banking.add_argument("--out", required=True, type=Path)
+    orderflow = commands.add_parser("orderflow-acceptance", help="Run the OrderFlow refund controls")
+    orderflow.add_argument("--runtime", required=True, type=Path)
+    orderflow.add_argument("--source", required=True, type=Path)
+    orderflow.add_argument("--out", required=True, type=Path)
+    orderflow.add_argument("--repetitions", type=int, choices=range(1, 4), default=3)
     args = parser.parse_args()
     if args.command == "banking-acceptance":
         from banking import run_banking
         return run_banking(
             args.runtime.resolve(), args.model_source.resolve(),
             args.incidentlab.resolve(), args.out.resolve(),
+        )
+    if args.command == "orderflow-acceptance":
+        from orderflow.run import run_orderflow
+        return run_orderflow(
+            args.runtime.resolve(), args.source.resolve(), args.out.resolve(), args.repetitions,
         )
     result = doctor(args.runtime.resolve(), args.mode)
     print(json.dumps(result, indent=2))

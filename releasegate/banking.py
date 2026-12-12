@@ -79,13 +79,14 @@ def render_report(run, result):
         for key, value in details.items()
     )
     diagnostic = escape(result.get("message", ""))
+    title = f'ReleaseGate {escape(result["profile"])} acceptance'
     (run / "index.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        '<title>ReleaseGate banking acceptance</title>'
+        f'<title>{title}</title>'
         '<style>body{font:16px system-ui;margin:3rem auto;max-width:60rem;padding:0 1rem}'
         'td,th{padding:.5rem;text-align:left;border-bottom:1px solid #ccc}</style>'
-        f'<h1>ReleaseGate banking acceptance</h1><p>{escape(result["status"])}</p>'
+        f'<h1>{title}</h1><p>{escape(result["status"])}</p>'
         f'<p>{diagnostic}</p><table>{rows}</table><p><a href="run.json">Run record</a></p>',
         encoding="utf-8",
     )
