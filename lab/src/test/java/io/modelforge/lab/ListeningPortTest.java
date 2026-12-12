@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 public class ListeningPortTest {
  public static class Child {
   public static void main(String[] args)throws Exception{
-   try(var socket=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))){Files.writeString(Path.of(args[0]),Integer.toString(socket.getLocalPort()));Thread.sleep(30000);}
+   try(var socket=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))){Path marker=Path.of(args[0]),staging=marker.resolveSibling("bound.tmp");Files.writeString(staging,Integer.toString(socket.getLocalPort()));Files.move(staging,marker,StandardCopyOption.ATOMIC_MOVE);Thread.sleep(30000);}
   }
  }
  @Test public void discoversActualKernelAssignedOwnedProcessPort()throws Exception{
