@@ -1,0 +1,69 @@
+name: ReleaseGate packaged banking acceptance
+on:
+  push:
+    branches: [releasegate-portable]
+    paths: ['portable/**', '.github/workflows/releasegate-packaged-banking.yml']
+permissions:
+  contents: read
+jobs:
+  banking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/modelforge-qa
+          ref: 5de51aa9a98f6bed513e8226bc5f43063eed2009
+          path: build-input/model
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/qa-incidentlab
+          ref: 9f957bae1b75316ca94514818f26a79b76d0eff7
+          path: build-input/incident
+          persist-credentials: false
+      - name: Build from pinned inputs
+        run: |
+          curl -fsSL --retry 3 --max-time 180 \
+            https://github.com/qa-automation-engineering/modelforge-qa/releases/download/v1.0.0/ModelForge-FULL.zip -o runtime.zip
+          echo '8bfb23cae2636a59df2da9404b17be4ce26176bdfa935ae791a08e7fc4bec790  runtime.zip' | sha256sum -c
+          unzip -q runtime.zip -d runtime
+          mvn -B -f build-input/incident/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
+          python portable/build_banking.py --model-source build-input/model \
+            --incident build-input/incident --runtime runtime --target packaged/bank
+          install -D runtime/modelforge.jar packaged/model/target/modelforge.jar
+          install -D runtime/models/banking-live.json packaged/model/models/banking-live.json
+          install -D runtime/models/banking-live.bindings.json packaged/model/models/banking-live.bindings.json
+          install -D build-input/model/scripts/verify_lab.py packaged/model/scripts/verify_lab.py
+          install -D runtime/causalqa.jar packaged/runtime/causalqa.jar
+          install -D runtime/lab/modelforge-lab.jar packaged/runtime/modelforge-lab.jar
+          for svc in transfer projection; do
+            name="banking-$svc-service"
+            relative="$name/target/$name-1.0.0-exec.jar"
+            install -D "build-input/incident/$relative" "packaged/incident/$relative"
+          done
+      - name: Run from packaged binaries without Git access
+        run: |
+          install_root=$(mktemp -d)
+          cp -a packaged/. "$install_root"
+          cp portable/run_banking.sh "$install_root"
+          (cd "$install_root" && sh run_banking.sh "$GITHUB_WORKSPACE/packaged-results")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: releasegate-packaged-banking
+          path: |
+            packaged/bank/receipt.json
+            packaged-results
+            packaged-results-tampered.log
+          if-no-files-found: warn
