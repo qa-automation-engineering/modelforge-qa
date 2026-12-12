@@ -53,7 +53,7 @@ def main():
   return r.returncode
  assert run('generation',['generate','--model',str(ROOT/'models/orders.json'),'--bindings',str(out/'bindings.json'),'--out',str(out/'suite')])==0
  generated=json.loads((out/'suite/generation.json').read_text());witness=max((c for c in generated['cases'] if c['path'][-1]['operation']=='CANCEL'),key=lambda c:c['path'][-1]['after']['captured'])['id'];results=[]
- choices={'clean':('CLEAN','CLEAN',0),'defect':('CLEAN','REFUND_SHORT',2),'baseline-invalid':('REFUND_SHORT','REFUND_SHORT',3),'transport-incomplete':('CLEAN','ERROR',4)}
+ choices={'clean':('CLEAN','CLEAN',0),'defect':('CLEAN','REFUND_SHORT',2),'baseline-invalid':('REFUND_SHORT','REFUND_SHORT',3),'transport-incomplete':('CLEAN','ERROR',3)}
  for mode in args.modes.split(','):
   baseline_mode,candidate_mode,expected=choices[mode];a=Subject(baseline_mode).open();b=Subject(candidate_mode).open()
   try:

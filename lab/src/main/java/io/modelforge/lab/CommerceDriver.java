@@ -14,7 +14,7 @@ final class CommerceDriver implements DomainDriver {
     private final Map<String,Boolean> history=new TreeMap<>();
     CommerceDriver(SubjectPair subject){this.subject=subject;for(String flag:subject.domain.equals("orders")?List.of("paymentRetried","cancelRetried","eventDuplicated","negativeChecked"):List.of("renewed","renewRetried","suspended","restored","eventDuplicated","negativeChecked"))history.put(flag,false);}
     public Object command(String logical,Map<String,Object> parameters)throws Exception{
-        Object before=subject.database.snapshot();
+        subject.healthy();Object before=subject.database.snapshot();
         if(logical.equals("DUPLICATE_EVENT")){
             String payload;try(var c=subject.database.open()){var rows=Database.rows(c,"SELECT payload FROM outbox ORDER BY sequence DESC LIMIT 1");if(rows.isEmpty())throw new IllegalStateException("No real event to duplicate");payload=Json.str(Json.at(rows.getFirst(),"/payload"));}
             try(var producer=Broker.producer(subject.bootstrap)){Broker.send(producer,subject.topic,payload);Broker.send(producer,subject.topic,payload);}
@@ -31,7 +31,7 @@ final class CommerceDriver implements DomainDriver {
         return Json.obj("request",body,"businessStatus",status,"response",Json.parse(response.body()),"before",before,"after",subject.database.snapshot());
     }
     public Snapshot snapshot()throws Exception{
-        Object sql=subject.database.snapshot(),kafka=Broker.capture(subject.bootstrap,subject.topic);var aggregates=Json.list(Json.at(sql,"/aggregate"));var projections=Json.list(Json.at(sql,"/projection"));var a=aggregates.isEmpty()?Map.<String,Object>of():Json.map(aggregates.getFirst());var p=projections.isEmpty()?Map.<String,Object>of():Json.map(projections.getFirst());
+        subject.healthy();Object sql=subject.database.snapshot(),kafka=Broker.capture(subject.bootstrap,subject.topic);var aggregates=Json.list(Json.at(sql,"/aggregate"));var projections=Json.list(Json.at(sql,"/projection"));var a=aggregates.isEmpty()?Map.<String,Object>of():Json.map(aggregates.getFirst());var p=projections.isEmpty()?Map.<String,Object>of():Json.map(projections.getFirst());
         long captured=0,refunded=0;for(Object row:Json.list(Json.at(sql,"/ledger"))){String kind=Json.str(Json.at(row,"/kind"));if(kind.equals("CAPTURE"))captured+=Json.integer(Json.at(row,"/amount"));else if(kind.equals("REFUND"))refunded+=Json.integer(Json.at(row,"/amount"));else throw new IllegalStateException("Unknown actual ledger kind");}
         var state=Json.obj("state",a.getOrDefault("state","NEW"),"price",a.getOrDefault("price",0),"captured",captured,"refunded",refunded,"events",Json.list(Json.at(sql,"/outbox")).size(),"applications",p.getOrDefault("applications",0));
         if(subject.domain.equals("orders")){state.put("units",a.getOrDefault("units",0));state.put("reserved",a.getOrDefault("reserved",0));}

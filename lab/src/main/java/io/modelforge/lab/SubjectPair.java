@@ -38,6 +38,7 @@ final class SubjectPair implements AutoCloseable {
         }
         if(!owner.equals(Json.at(Json.read(marker),"/ownerRunId")))throw new IllegalStateException("Backend ownership mismatch");
     }
+    void healthy()throws Exception{for(Process child:children)if(!child.isAlive())throw new IllegalStateException("Owned backend exited");for(String name:List.of("gateway.log","projection.log")){Path log=work.resolve(name);if(Files.exists(log)&&Files.size(log)>4L*1024*1024)throw new IllegalStateException("Owned backend log budget exceeded");}}
     URI endpoint(String path){return URI.create("http://127.0.0.1:"+port+path);}
     public void close(){for(Process p:children.reversed()){p.destroy();try{if(!p.waitFor(2,TimeUnit.SECONDS)){p.descendants().forEach(ProcessHandle::destroyForcibly);p.destroyForcibly();p.waitFor(2,TimeUnit.SECONDS);}}catch(InterruptedException ex){Thread.currentThread().interrupt();p.destroyForcibly();}}}
 }

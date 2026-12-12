@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "modelId": "banking-live",
-  "modelDigest": "fee301947de4da980531ff4d926c9c8c6177664a1fac16643f2c7582114fa8b2",
+  "modelDigest": "016d746be1ed69359939a6718831e9b9e9abd825e710699d573fe6351f88acda",
   "targetProfile": "workflow-v2",
   "operations": {
     "init": {
@@ -520,6 +520,97 @@
         }
       ]
     },
+    "bank-atomic-ledger": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "observation": {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        },
+        "path": "/body/state/ledgerAtomic"
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
+    "bank-projection-balances": {
+      "operationBindings": [
+        "init",
+        "transfer",
+        "transfer_with_lost_ack",
+        "retry_same_key",
+        "duplicate_event",
+        "concurrent_debits",
+        "insufficient_funds"
+      ],
+      "expression": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/debit"
+              },
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/projectedDebit"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/credit"
+              },
+              {
+                "observation": {
+                  "$mf": "observation",
+                  "key": "snapshot",
+                  "suffix": "recorded"
+                },
+                "path": "/body/state/projectedCredit"
+              }
+            ]
+          }
+        ]
+      },
+      "requiredObservations": [
+        {
+          "$mf": "observation",
+          "key": "snapshot",
+          "suffix": "recorded"
+        }
+      ]
+    },
     "model-postcondition": {
       "operationBindings": [
         "init",
@@ -558,21 +649,93 @@
                                         "op": "and",
                                         "args": [
                                           {
-                                            "op": "eq",
+                                            "op": "and",
                                             "args": [
                                               {
-                                                "observation": {
-                                                  "$mf": "observation",
-                                                  "key": "snapshot",
-                                                  "suffix": "recorded"
-                                                },
-                                                "path": "/body/state/state"
+                                                "op": "and",
+                                                "args": [
+                                                  {
+                                                    "op": "and",
+                                                    "args": [
+                                                      {
+                                                        "op": "eq",
+                                                        "args": [
+                                                          {
+                                                            "observation": {
+                                                              "$mf": "observation",
+                                                              "key": "snapshot",
+                                                              "suffix": "recorded"
+                                                            },
+                                                            "path": "/body/state/state"
+                                                          },
+                                                          {
+                                                            "literal": {
+                                                              "$mf": "expected",
+                                                              "path": "/state"
+                                                            }
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "op": "eq",
+                                                        "args": [
+                                                          {
+                                                            "observation": {
+                                                              "$mf": "observation",
+                                                              "key": "snapshot",
+                                                              "suffix": "recorded"
+                                                            },
+                                                            "path": "/body/state/funding"
+                                                          },
+                                                          {
+                                                            "literal": {
+                                                              "$mf": "expected",
+                                                              "path": "/funding"
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "op": "eq",
+                                                    "args": [
+                                                      {
+                                                        "observation": {
+                                                          "$mf": "observation",
+                                                          "key": "snapshot",
+                                                          "suffix": "recorded"
+                                                        },
+                                                        "path": "/body/state/debit"
+                                                      },
+                                                      {
+                                                        "literal": {
+                                                          "$mf": "expected",
+                                                          "path": "/debit"
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
                                               },
                                               {
-                                                "literal": {
-                                                  "$mf": "expected",
-                                                  "path": "/state"
-                                                }
+                                                "op": "eq",
+                                                "args": [
+                                                  {
+                                                    "observation": {
+                                                      "$mf": "observation",
+                                                      "key": "snapshot",
+                                                      "suffix": "recorded"
+                                                    },
+                                                    "path": "/body/state/credit"
+                                                  },
+                                                  {
+                                                    "literal": {
+                                                      "$mf": "expected",
+                                                      "path": "/credit"
+                                                    }
+                                                  }
+                                                ]
                                               }
                                             ]
                                           },
@@ -585,12 +748,12 @@
                                                   "key": "snapshot",
                                                   "suffix": "recorded"
                                                 },
-                                                "path": "/body/state/funding"
+                                                "path": "/body/state/transfers"
                                               },
                                               {
                                                 "literal": {
                                                   "$mf": "expected",
-                                                  "path": "/funding"
+                                                  "path": "/transfers"
                                                 }
                                               }
                                             ]
@@ -606,12 +769,12 @@
                                               "key": "snapshot",
                                               "suffix": "recorded"
                                             },
-                                            "path": "/body/state/debit"
+                                            "path": "/body/state/projected"
                                           },
                                           {
                                             "literal": {
                                               "$mf": "expected",
-                                              "path": "/debit"
+                                              "path": "/projected"
                                             }
                                           }
                                         ]
@@ -627,12 +790,12 @@
                                           "key": "snapshot",
                                           "suffix": "recorded"
                                         },
-                                        "path": "/body/state/credit"
+                                        "path": "/body/state/retried"
                                       },
                                       {
                                         "literal": {
                                           "$mf": "expected",
-                                          "path": "/credit"
+                                          "path": "/retried"
                                         }
                                       }
                                     ]
@@ -648,12 +811,12 @@
                                       "key": "snapshot",
                                       "suffix": "recorded"
                                     },
-                                    "path": "/body/state/transfers"
+                                    "path": "/body/state/ackLost"
                                   },
                                   {
                                     "literal": {
                                       "$mf": "expected",
-                                      "path": "/transfers"
+                                      "path": "/ackLost"
                                     }
                                   }
                                 ]
@@ -669,12 +832,12 @@
                                   "key": "snapshot",
                                   "suffix": "recorded"
                                 },
-                                "path": "/body/state/projected"
+                                "path": "/body/state/eventDuplicated"
                               },
                               {
                                 "literal": {
                                   "$mf": "expected",
-                                  "path": "/projected"
+                                  "path": "/eventDuplicated"
                                 }
                               }
                             ]
@@ -690,12 +853,12 @@
                               "key": "snapshot",
                               "suffix": "recorded"
                             },
-                            "path": "/body/state/retried"
+                            "path": "/body/state/negativeChecked"
                           },
                           {
                             "literal": {
                               "$mf": "expected",
-                              "path": "/retried"
+                              "path": "/negativeChecked"
                             }
                           }
                         ]
@@ -711,12 +874,12 @@
                           "key": "snapshot",
                           "suffix": "recorded"
                         },
-                        "path": "/body/state/ackLost"
+                        "path": "/body/state/ledgerAtomic"
                       },
                       {
                         "literal": {
                           "$mf": "expected",
-                          "path": "/ackLost"
+                          "path": "/ledgerAtomic"
                         }
                       }
                     ]
@@ -732,12 +895,12 @@
                       "key": "snapshot",
                       "suffix": "recorded"
                     },
-                    "path": "/body/state/eventDuplicated"
+                    "path": "/body/state/projectedDebit"
                   },
                   {
                     "literal": {
                       "$mf": "expected",
-                      "path": "/eventDuplicated"
+                      "path": "/projectedDebit"
                     }
                   }
                 ]
@@ -753,12 +916,12 @@
                   "key": "snapshot",
                   "suffix": "recorded"
                 },
-                "path": "/body/state/negativeChecked"
+                "path": "/body/state/projectedCredit"
               },
               {
                 "literal": {
                   "$mf": "expected",
-                  "path": "/negativeChecked"
+                  "path": "/projectedCredit"
                 }
               }
             ]

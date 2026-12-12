@@ -49,5 +49,6 @@ final class BankSide implements AutoCloseable {
     Object snapshot()throws Exception{
         healthy();try(var c=database.open()){c.setAutoCommit(false);c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);Object data=Json.obj("accounts",Database.rows(c,"SELECT * FROM bank_transfer.accounts ORDER BY account_id"),"transfers",Database.rows(c,"SELECT * FROM bank_transfer.transfers ORDER BY transfer_id"),"ledger",Database.rows(c,"SELECT * FROM bank_transfer.ledger ORDER BY id"),"outbox",Database.rows(c,"SELECT * FROM bank_transfer.outbox ORDER BY event_id"),"balances",Database.rows(c,"SELECT * FROM bank_projection.balances ORDER BY account_id"),"processed",Database.rows(c,"SELECT * FROM bank_projection.processed_events ORDER BY event_id"));c.commit();return data;}
     }
-    public void close(){if(toxiproxy!=null)toxiproxy.close();for(Process p:children.reversed()){p.destroy();try{if(!p.waitFor(2,TimeUnit.SECONDS)){p.descendants().forEach(ProcessHandle::destroyForcibly);p.destroyForcibly();p.waitFor(2,TimeUnit.SECONDS);}}catch(InterruptedException ex){Thread.currentThread().interrupt();p.destroyForcibly();}}}
+    public void close(){try{if(toxiproxy!=null)toxiproxy.close();}finally{stopChildren();}}
+    private void stopChildren(){for(Process p:children.reversed()){p.destroy();try{if(!p.waitFor(2,TimeUnit.SECONDS)){p.descendants().forEach(ProcessHandle::destroyForcibly);p.destroyForcibly();p.waitFor(2,TimeUnit.SECONDS);}}catch(InterruptedException ex){Thread.currentThread().interrupt();p.destroyForcibly();}}}
 }

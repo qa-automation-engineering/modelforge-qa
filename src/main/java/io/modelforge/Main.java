@@ -13,6 +13,7 @@ public final class Main {
     public static int run(String[] args)throws IOException {
         if(args.length==0||args[0].equals("--help")){System.out.println("""
 ModelForge QA
+serve --workspace DIRECTORY [--models DIRECTORY --port 18781 --config trusted.json]
 validate --model file [--bindings file]
 explain --model file --goal id
  generate --model file [--bindings file] --strategy NAME --seed N --out NEW_DIRECTORY
@@ -27,6 +28,9 @@ Generated cases never imply application execution.
 """);return 0;}
         var options=new TreeMap<String,String>();for(int i=1;i<args.length;i+=2){if(!args[i].startsWith("--")||i+1>=args.length||options.putIfAbsent(args[i].substring(2),args[i+1])!=null)throw Json.bad("ARGUMENTS","Expected unique --key value pairs");}
         switch(args[0]){
+            case "serve"->{
+                allowed(options,"workspace","models","port","config");var server=new WorkspaceServer(Path.of(required(options,"workspace")),Path.of(options.getOrDefault("models","models")),integer(options,"port",18781),options.containsKey("config")?Json.read(Path.of(options.get("config"))):null);Runtime.getRuntime().addShutdownHook(new Thread(server::close));System.out.println("ModelForge workspace http://127.0.0.1:"+server.port());try{new java.util.concurrent.CountDownLatch(1).await();}catch(InterruptedException ex){Thread.currentThread().interrupt();server.close();}return 0;
+            }
             case "execute"->{
                 allowed(options,"suite","causalqa-jar","jar-sha256","variant","case","out","baseline","candidate","seconds","compatibility-lock");
                 var token=new AtomicBoolean();Thread hook=new Thread(()->token.set(true),"modelforge-cancel");Runtime.getRuntime().addShutdownHook(hook);

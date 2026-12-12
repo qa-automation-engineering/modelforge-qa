@@ -64,6 +64,22 @@
     "negativeChecked": {
       "type": "BOOLEAN",
       "initial": false
+    },
+    "ledgerAtomic": {
+      "type": "BOOLEAN",
+      "initial": true
+    },
+    "projectedDebit": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100000,
+      "initial": 0
+    },
+    "projectedCredit": {
+      "type": "INTEGER",
+      "min": 0,
+      "max": 100000,
+      "initial": 0
     }
   },
   "entities": {},
@@ -105,6 +121,9 @@
             },
             "/debit": {
               "param": "funding"
+            },
+            "/projectedDebit": {
+              "param": "funding"
             }
           },
           "result": {},
@@ -117,7 +136,8 @@
       "writes": [
         "/state",
         "/funding",
-        "/debit"
+        "/debit",
+        "/projectedDebit"
       ],
       "bindingId": "init",
       "idempotency": {
@@ -175,6 +195,12 @@
             },
             "/projected": {
               "literal": 1
+            },
+            "/projectedDebit": {
+              "literal": 99900
+            },
+            "/projectedCredit": {
+              "literal": 100
             }
           },
           "result": {},
@@ -190,7 +216,9 @@
         "/debit",
         "/credit",
         "/transfers",
-        "/projected"
+        "/projected",
+        "/projectedDebit",
+        "/projectedCredit"
       ],
       "bindingId": "transfer",
       "idempotency": {
@@ -249,6 +277,12 @@
             "/projected": {
               "literal": 1
             },
+            "/projectedDebit": {
+              "literal": 99900
+            },
+            "/projectedCredit": {
+              "literal": 100
+            },
             "/ackLost": {
               "literal": true
             }
@@ -267,6 +301,8 @@
         "/credit",
         "/transfers",
         "/projected",
+        "/projectedDebit",
+        "/projectedCredit",
         "/ackLost"
       ],
       "bindingId": "transfer_with_lost_ack",
@@ -433,6 +469,12 @@
             },
             "/projected": {
               "literal": 10
+            },
+            "/projectedDebit": {
+              "literal": 0
+            },
+            "/projectedCredit": {
+              "literal": 1000
             }
           },
           "result": {},
@@ -448,7 +490,9 @@
         "/debit",
         "/credit",
         "/transfers",
-        "/projected"
+        "/projected",
+        "/projectedDebit",
+        "/projectedCredit"
       ],
       "bindingId": "concurrent_debits",
       "idempotency": {
@@ -599,6 +643,44 @@
         ]
       },
       "oracleBindingId": "bank-nonnegative"
+    },
+    {
+      "id": "bank-atomic-ledger",
+      "expression": {
+        "var": "/ledgerAtomic"
+      },
+      "oracleBindingId": "bank-atomic-ledger"
+    },
+    {
+      "id": "bank-projection-balances",
+      "expression": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/debit"
+              },
+              {
+                "var": "/projectedDebit"
+              }
+            ]
+          },
+          {
+            "op": "eq",
+            "args": [
+              {
+                "var": "/credit"
+              },
+              {
+                "var": "/projectedCredit"
+              }
+            ]
+          }
+        ]
+      },
+      "oracleBindingId": "bank-projection-balances"
     },
     {
       "id": "model-postcondition",
