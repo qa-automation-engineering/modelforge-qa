@@ -1,49 +1,24 @@
 # ReleaseGate
 
-**Verify a backend release before it ships.** ReleaseGate compares a known-good baseline and a candidate on isolated application stacks. It links failed business rules to HTTP responses, PostgreSQL rows and Kafka events, then tests latency and errors in a fresh workload.
+**Verify a backend release on isolated stacks.** ReleaseGate runs a known-good baseline and a candidate against the same scenarios. It checks business rules using HTTP responses, PostgreSQL state and Kafka events, then applies a separate k6 performance check. The result is a release verdict with an offline report.
 
-[Download ReleaseGate 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/releasegate-v1.0.0) · [Русский](README_RU.md) · [Verification](VERIFICATION.md) · [Version lock](components.lock.json)
+[Download 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/releasegate-v1.0.0) · [Русский](README_RU.md) · [Verification](VERIFICATION.md)
 
-## What the demonstration shows
+## What ReleaseGate checks
 
-| Profile | Demonstration | Accepted result |
+| Profile | Scenario | What the published run verified |
 | --- | --- | --- |
-| IncidentLab | Lose the response after a committed bank transfer and retry. Check the ledger and events for a second effect | 26 comparisons: 6 clean controls and 20 expected detections across four known defects. Fresh replay confirmed a reduction from 10 steps to 8 |
-| OrderFlow | Create and cancel an order, then reconcile the reported refundable balance against stored data | 3 clean comparisons passed and 3 controlled defects were blocked. The report retains independent PostgreSQL and Kafka facts |
-| LoadTrace | Exercise the real order-list route with identical baseline/candidate workload settings | The clean control passed. A deliberate latency increase was confirmed on a fresh pair: p99 87.77 → 1,292.79 ms against a 650 ms budget |
+| IncidentLab | A response is lost after a transfer commits. Retrying the request must preserve a single business effect | 26 comparisons: 6 clean controls and 20 expected detections across four deliberately introduced defects. An 8-step case reproduced the failure on fresh infrastructure after reduction from 10 steps |
+| OrderFlow | A customer cancels an order. The reported refundable amount must agree with the payment state and emitted events | 6 comparisons: 3 clean controls passed and 3 intentionally incorrect candidates were blocked. PostgreSQL and Kafka facts were checked independently |
+| LoadTrace | The same k6 workload exercises the order-list route on the baseline and candidate | The clean control passed. A deliberate latency regression was confirmed on a fresh pair. p99 was 87.77 ms on the baseline and 1,292.79 ms on the affected candidate against a 650 ms budget |
 
-A clean install and the browser-to-report flow passed in Chromium on hosted Linux. The complete suite then passed from that same installed ZIP. The offline evidence manifest covers 4,375 files.
+## Quick start
 
-[Full installed acceptance](https://github.com/qa-automation-engineering/modelforge-qa/actions/runs/48980583298) · [Browser acceptance](https://github.com/qa-automation-engineering/modelforge-qa/actions/runs/48979351667)
+Use Linux or WSL2 with Java 21, Python 3.12+, Git, Maven, Docker Engine and Compose v2. The clean-install acceptance ran on Linux. The first installation downloads the pinned dependencies.
 
-## Architecture
-
-```mermaid
-flowchart TD
-    UI["ReleaseGate workspace and CLI"] --> R["Run orchestration"]
-    R --> M["ModelForge QA"]
-    M --> C["CausalQA"]
-    R --> A["IncidentLab and OrderFlow adapters"]
-    A --> T["Isolated baseline and candidate"]
-    T --> C
-    T --> L["LoadTrace and k6"]
-    C --> E["Offline decision and evidence"]
-    L --> E
-```
-
-| Component | Responsibility |
-| --- | --- |
-| [ModelForge QA](https://github.com/qa-automation-engineering/modelforge-qa) | Generates and checks model-derived workflows and independent business rules |
-| [CausalQA](https://github.com/qa-automation-engineering/CausalQA) | Executes comparisons, detects invariant failures, verifies saved evidence and supports reduced replay |
-| [IncidentLab](https://github.com/qa-automation-engineering/qa-incidentlab) | Provides the reference banking service and known distributed reliability defects |
-| [OrderFlow](https://github.com/qa-automation-engineering/OrderFlow-API-Quality-Platform) | Provides a second application with five Spring Boot services and a real order lifecycle |
-| [LoadTrace QA](https://github.com/qa-automation-engineering/loadtrace-qa) | Runs the versioned k6 workload and reports latency and errors |
-
-The ReleaseGate layer provisions the isolated stacks, pins binaries and source revisions, coordinates the profiles and retains terminal results with SHA-256 manifests. The acceptance suite passes when it correctly rejects a deliberately faulty candidate. Incomplete work has a separate status.
-
-## Run it
-
-Install Java 21, Python 3.12 or later, Git, Maven, Docker Engine and Compose v2. Use a Docker-capable Linux host or WSL2 with those tools available. The hosted clean-install and browser evidence covers Linux. The first installation fetches the pinned public components.
+1. Download **ReleaseGate.zip** from the [release](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/releasegate-v1.0.0) and check its hash against **SHA256SUMS**.
+2. Extract it and run the commands below.
+3. Open the local URL printed by the server, select a profile and choose **Run**. Open the completed report from **Run history**.
 
 ```sh
 unzip ReleaseGate.zip
@@ -52,19 +27,29 @@ python3 bootstrap.py --install-dir ./local
 python3 releasegate.py serve --install-dir ./local
 ```
 
-Open the loopback URL printed by the command. Choose a profile, run it and open its report from Run history. The local evidence remains available after the services stop.
-
-For the complete suite in CI:
+To run all profiles from the CLI, choose a fresh output directory. The full acceptance can take tens of minutes.
 
 ```sh
 python3 releasegate.py run --install-dir ./local --profile all --out ./acceptance
 python3 releasegate.py verify --bundle ./acceptance
 ```
 
-Open `acceptance/index.html`. Each invocation requires a fresh output directory. The full suite starts several independent stacks and can take tens of minutes. The published evidence archive can be inspected offline without starting Docker.
+Open `acceptance/index.html` to review decisions, business-rule comparisons and performance results. To inspect the published run without installing the lab, download **ReleaseGate-evidence.zip** from the release.
 
-## Scope
+## Architecture
 
-Version 1.0 covers the two packaged applications with synthetic data and fixed acceptance scenarios. Comparison of new services requires an adapter and approved test data. Full deterministic scheduling of arbitrary internal JVM, PostgreSQL or Kafka events is outside this version. The LoadTrace delay is an acceptance control. Its measurements describe the specified workload and runner.
+| Component | Role |
+| --- | --- |
+| ReleaseGate workspace and CLI | Provision isolated stacks, select profiles, coordinate runs and package the verdict and evidence |
+| ModelForge QA | Generate scenarios from business models and define independent business checks |
+| CausalQA | Execute and compare scenarios, check invariants, reduce and replay failures |
+| IncidentLab and OrderFlow | Provide the two applications, synthetic test data and known-defect controls |
+| LoadTrace QA and k6 | Measure latency and errors using a versioned workload and confirm threshold breaches |
 
-[Release notes](RELEASE_NOTES.md) · [MIT license](LICENSE)
+## Verification and scope
+
+Hosted acceptance verified a clean ZIP install, the Chromium workflow from start to report, and all three profiles from the same installation. The offline evidence manifest covers 4,375 files.
+
+[Installed acceptance](https://github.com/qa-automation-engineering/modelforge-qa/actions/runs/48980583298) · [Browser acceptance](https://github.com/qa-automation-engineering/modelforge-qa/actions/runs/48979351667) · [Release notes](RELEASE_NOTES.md) · [Pinned versions](components.lock.json) · [MIT license](LICENSE)
+
+The published profiles cover two bundled applications with synthetic data. Testing another service requires an adapter and suitable test data. The performance figures apply to the documented workload and runner. Full deterministic scheduling of internal JVM, PostgreSQL and Kafka events is outside version 1.0.
