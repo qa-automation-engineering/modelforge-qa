@@ -47,16 +47,25 @@ def main():
  assert all(x['generatedCases']==18 and x['completeCases']==18 and x['confirmedSignals']==(0 if x['fault']=='CLEAN' else 6) for x in experiment['rows'])
  for folder,destination in [(raw,evidence/'distributed'),(controls,evidence/'target-and-workspace-controls'),(core,evidence/'core'),(ROOT/'target/method-comparison',evidence/'method-comparison')]:shutil.copytree(folder,destination)
  for file in ['security-audit.json','license-inventory.json']:copy(accepted/'verification'/file,evidence/'reviews'/file)
+ copy(inputs/'target/npm-audit.json',evidence/'reviews/npm-audit.json');copy(accepted/'compatibility/causalqa.build-receipt.json',evidence/'reviews/causalqa.build-receipt.json')
+ frontend=read(ROOT/'verification/frontend-licenses.json');assert frontend['sourceCommit']==receipt['sourceCommit'] and frontend['unresolved']==0 and len(frontend['components'])==3
+ for component in frontend['components']:
+  assert component['license']=='MIT' and sha(ROOT/component['licenseFile'])==component['licenseSha256'];copy(ROOT/component['licenseFile'],evidence/component['licenseFile'])
+ copy(ROOT/'verification/frontend-licenses.json',evidence/'reviews/frontend-licenses.json')
  copy(ROOT/'docs/VERIFICATION.md',evidence/'VERIFICATION.md');copy(ROOT/'verification/native-windows-core.json',evidence/'native-windows-core.json');native=read(ROOT/'verification/native-windows-core.json');assert native['status']=='VERIFIED' and native['coreJarSha256']==sha(accepted/'modelforge.jar') and len(native['commands'])==4 and all(x['exit']==0 for x in native['commands'])
  for name,digest in native['inputFiles'].items():assert sha(ROOT/name)==digest
  write(evidence/'acceptance.json',dict(schemaVersion=1,runtimeAcceptance='PASS',publicationGate='PENDING_ANONYMOUS_RELEASE_VERIFICATION',publicationReport='https://github.com/qa-automation-engineering/modelforge-qa/blob/main/verification/publication/v1.0.0.json',sourceCommit=source,acceptedRuntimeCommit=ACCEPTED,acceptanceRun=RUN,coreRun=CORE_RUN,comparisons=78,matrixComparisons=54,reproductions=24,uniqueMandatoryRunIds=len(ids),domains=summaries,externalIndependentHumanReview=False))
  run('python','scripts/package.py','--out',str(out/'package'),'--full','--conformance-dir',str(controls/'conformance'))
+ full=out/'package/FULL';shutil.copytree(ROOT/'docs/licenses',full/'docs/licenses');copy(ROOT/'verification/frontend-licenses.json',full/'verification/frontend-licenses.json');copy(inputs/'target/npm-audit.json',full/'verification/npm-audit.json');copy(inputs/'target/causalqa-integration/workspace-extension.json',full/'compatibility/workspace-extension.json')
+ with zipfile.ZipFile(out/'package/ModelForge-FULL.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+  for file in sorted(full.rglob('*')):
+   if file.is_file():z.write(file,str(file.relative_to(full)).replace('\\','/'))
  for file in (out/'package').glob('*.zip'):copy(file,out/file.name)
  with zipfile.ZipFile(out/'ModelForge-acceptance-evidence.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
   for file in sorted(evidence.rglob('*')):
    if file.is_file():z.write(file,str(file.relative_to(evidence)).replace('\\','/'))
  with zipfile.ZipFile(out/'ModelForge-source.zip') as archive:
   actual={n:hashlib.sha256(archive.read(n)).hexdigest() for n in archive.namelist() if not n.endswith('/')};expected={n:sha(ROOT/n) for n in run('git','ls-tree','-r','--name-only','HEAD').splitlines()};assert actual==expected,'Source archive differs from final source tree'
- manifest=dict(schemaVersion=1,version='1.0.0',sourceCommit=source,sourceTree=tree,acceptedRuntimeCommit=ACCEPTED,sourceCongruence=dict(status='VERIFIED',changedFiles=changed,runtimeSourcesUnchanged=True),acceptanceRun=RUN,coreRun=CORE_RUN,coreJarSha256=sha(accepted/'modelforge.jar'),causalqaJarSha256=receipt['jarSha256'],labJarSha256=sha(accepted/'lab/modelforge-lab.jar'),domains=summaries,dependencyReview=dict(status=audit['status'],packages=audit['packages'],findings=0,scope=audit['scope'],timestamp=audit['timestamp']),licenseComponents=len(licenses['components']),unresolvedLicenses=0,createdAt=datetime.datetime.now(datetime.timezone.utc).isoformat())
+ manifest=dict(schemaVersion=1,version='1.0.0',sourceCommit=source,sourceTree=tree,acceptedRuntimeCommit=ACCEPTED,sourceCongruence=dict(status='VERIFIED',changedFiles=changed,runtimeSourcesUnchanged=True),acceptanceRun=RUN,coreRun=CORE_RUN,coreJarSha256=sha(accepted/'modelforge.jar'),causalqaJarSha256=receipt['jarSha256'],labJarSha256=sha(accepted/'lab/modelforge-lab.jar'),domains=summaries,dependencyReview=dict(status=audit['status'],packages=audit['packages'],findings=0,scope=audit['scope'],timestamp=audit['timestamp']),licenseComponents=len(licenses['components']),licenseComponentsScope='Embedded Maven components',frontendLicenseComponents=len(frontend['components']),unresolvedLicenses=0,createdAt=datetime.datetime.now(datetime.timezone.utc).isoformat())
  write(out/'release-manifest.json',manifest);files=sorted(out.glob('*.zip'))+[out/'release-manifest.json'];(out/'SHA256SUMS').write_text(''.join(sha(f)+'  '+f.name+'\n' for f in files));print('RELEASE_PREPARED_AND_ALL_RUNTIME_GATES_VERIFIED',source)
 if __name__=='__main__':main()

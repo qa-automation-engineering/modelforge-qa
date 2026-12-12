@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "scope": "Production NPM dependencies of pinned CausalQA frontend; development tooling excluded",
+  "sourceCommit": "12d10bab20a72ed58a31c5393ca6290a3f688308",
+  "packageLockSha256": "a5904453310503215bb097263dede6e131c4257490d236b1677d6fa161e12175",
+  "components": [
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "packageIntegrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==",
+      "licenseFile": "docs/licenses/react-19.3.1-LICENSE.txt",
+      "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz",
+      "packageIntegrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==",
+      "licenseFile": "docs/licenses/react-dom-19.3.1-LICENSE.txt",
+      "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz",
+      "packageIntegrity": "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==",
+      "licenseFile": "docs/licenses/scheduler-0.28.0-LICENSE.txt",
+      "licenseSha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    }
+  ],
+  "unresolved": 0
+}

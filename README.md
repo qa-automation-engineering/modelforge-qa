@@ -4,7 +4,7 @@
 
 ModelForge finds gaps that a fixed happy-path test can miss: a repeated payment, a renewal after a state change, a duplicate event, or a retry after the database committed but the client lost the response.
 
-[Русский](README.ru.md) · [Architecture](docs/ARCHITECTURE.md) · [Connect an application](docs/CONNECTING_AN_APPLICATION.md) · [Acceptance status](docs/IMPLEMENTATION_STATUS.md) · [MIT](LICENSE)
+[Download 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0) · [Русский](README.ru.md) · [Model reference](docs/MODEL_REFERENCE.md) · [Connect an application](docs/CONNECTING_AN_APPLICATION.md) · [Verification](docs/VERIFICATION.md) · [MIT](LICENSE)
 
 ## Run locally
 
@@ -51,7 +51,7 @@ Examples also cover subscriptions and banking transfers. Banking uses the frozen
 
 The dependency-free Java core has 130 checks covering independent finite reference catalogs, six strategy semantics, tampered artifacts, checkpoint replay and resource/process limits under a 512 MiB heap. Additional tests cover atomic service readiness, real TCP/Unix Docker transport, browser workflows, immutable corpus replay and upstream minimization with fresh environments.
 
-The fixed distributed acceptance program requires **54 fresh matrix comparisons, 24 additional reproductions and a confirmed reduction in each of three domains**. Its independent verifier recomputes business state from SQL rows, Kafka payloads/offsets and actual transport attempts. Windows and Linux compare every canonical artifact across 20 seeds, three models and six strategies. Release evidence records the exact source revisions and artifact hashes; see the acceptance status and published release results.
+The [1.0.0 acceptance run](https://github.com/qa-automation-engineering/modelforge-qa/actions/runs/48952116033) completed **54 fresh matrix comparisons, 24 additional reproductions and a confirmed reduction in each of three domains**. All twelve prepared defect variants were detected. Orders reduced from 14 to 12 workflow steps, subscriptions from 20 to 16, and banking from 10 to 8; every reduced signature was confirmed in a fresh environment. Its independent verifier recomputes business state from SQL rows, Kafka payloads/offsets and actual transport attempts. Windows and Linux compare every canonical artifact across 20 seeds, three models and six strategies. Release evidence records the exact source revisions and artifact hashes. The publication report independently checks anonymous downloads, source/tag consistency and an extracted offline installation; see [verification](docs/VERIFICATION.md).
 
 ## Scope and limits
 

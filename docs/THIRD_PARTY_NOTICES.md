@@ -68,3 +68,8 @@ Where a component offers alternative licenses, this distribution selects EPL-2.0
 | org.slf4j:slf4j-simple:2.0.20 | MIT | [Sources](https://repo.maven.apache.org/maven2/org/slf4j/slf4j-simple/2.0.20/slf4j-simple-2.0.20-sources.jar) |
 | org.xerial:sqlite-jdbc:3.55.0.0 | The Apache Software License, Version 2.0 | [Sources](https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0-sources.jar) |
 | org.yaml:snakeyaml:2.4 | Apache License, Version 2.0 | [Sources](https://repo.maven.apache.org/maven2/org/yaml/snakeyaml/2.4/snakeyaml-2.4-sources.jar) |
+
+
+## Frontend runtime
+
+The pinned CausalQA frontend also bundles React 19.3.1, React DOM 19.3.1 and Scheduler 0.28.0 under the MIT license. Their complete original copyright/license texts are supplied in [licenses/](licenses/). [Frontend license evidence](../verification/frontend-licenses.json) records the pinned upstream commit, package-lock digest, npm package SHA-512 integrity and each license-file SHA-256. Development-only build tooling is outside this runtime inventory. The release acceptance bundle retains the separate NPM production vulnerability report.
