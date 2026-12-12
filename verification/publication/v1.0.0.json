@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "status": "PUBLICATION_VERIFIED",
+  "mandatoryCriterion": 20,
+  "sourceCommit": "5de51aa9a98f6bed513e8226bc5f43063eed2009",
+  "sourceTree": "7ce5d15d9df853b220fbbb391fb9bfef2ccd5750",
+  "tag": "v1.0.0",
+  "releaseUrl": "https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0",
+  "releaseId": 479327416,
+  "timestamp": "2026-12-12T09:22:23.694574+00:00",
+  "authenticationUsedForReleaseAndSourceDownloads": false,
+  "authenticatedVisibilityPolling": true,
+  "assets": [
+    {
+      "file": "ModelForge-FULL.zip",
+      "sha256": "8bfb23cae2636a59df2da9404b17be4ce26176bdfa935ae791a08e7fc4bec790",
+      "bytes": 115336577
+    },
+    {
+      "file": "ModelForge-LOCAL-LITE.zip",
+      "sha256": "030aa098a9314fd449413c63467c756090fa99860f36fa9de8b3bae8a0de84d5",
+      "bytes": 207986
+    },
+    {
+      "file": "ModelForge-acceptance-evidence.zip",
+      "sha256": "4443a7eb73470069220aa8dd91e90f2a8c20ca2560835e818ad136dd20176aeb",
+      "bytes": 38296443
+    },
+    {
+      "file": "ModelForge-source.zip",
+      "sha256": "7c9a426b7164e12b0f826af5ab43789b9c4344e525b2b2138344bd70892c62fe",
+      "bytes": 282508
+    },
+    {
+      "file": "release-manifest.json",
+      "sha256": "ae20778a3be3d9d362cd060e7775b8c80f2118b3249ca5f29e0006df41be32e0",
+      "bytes": 3097
+    }
+  ],
+  "checksumFileSha256": "6fae543229b00f4aa132d99025659514a857f573f9fddafa5a937a91465ff6dd",
+  "tagSourceArchiveMatches": true,
+  "anonymousLocalLiteCleanInstall": [
+    {
+      "command": [
+        "validate",
+        "--model",
+        "models/orders.json",
+        "--bindings",
+        "models/orders.bindings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "generate",
+        "--model",
+        "models/orders.json",
+        "--bindings",
+        "models/orders.bindings.json",
+        "--out",
+        "suite"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "verify",
+        "--bundle",
+        "suite"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "report",
+        "--bundle",
+        "suite",
+        "--out",
+        "report.html"
+      ],
+      "exit": 0
+    }
+  ],
+  "runtimeAcceptanceRun": 48952116033,
+  "runtimeMandatoryCriteria": "1\u201319 verified in ModelForge-acceptance-evidence.zip",
+  "externalIndependentHumanReview": false
+}
