@@ -2,6 +2,14 @@ name: ModelForge core verification
 on:
   push:
     branches: [main, acceptance-candidate]
+    paths:
+      - 'src/**'
+      - 'models/**'
+      - 'schemas/**'
+      - 'ui/**'
+      - 'pom.xml'
+      - 'scripts/build.py'
+      - 'scripts/determinism.py'
   pull_request:
   workflow_dispatch:
 permissions:

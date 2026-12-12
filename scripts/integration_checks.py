@@ -26,6 +26,7 @@ try:
  run('reproduce',['reproduce','--entry',str(out/'entry/entry.json'),'--baseline',str(out/'fresh-baseline.json'),'--candidate',str(out/'fresh-candidate.json'),'--out',str(out/'reproduction')]+common,2)
  allocations={};counter=[0]
  class Factory(BaseHTTPRequestHandler):
+  protocol_version="HTTP/1.1"
   def log_message(self,*args):pass
   def reply(self,data):
    b=canonical(data).encode();self.send_response(200);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)

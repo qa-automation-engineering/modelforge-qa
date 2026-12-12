@@ -9,19 +9,22 @@ CANARY='MF_TEST_ONLY_AUTH_CANARY_7c9f2b'
 def canonical(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
 def digest(value):return hashlib.sha256(canonical(value).encode()).hexdigest()
 class Subject:
- def __init__(self,mode):self.mode=mode;self.orders={};self.lock=Lock()
+ def __init__(self,mode):self.mode=mode;self.orders={};self.lock=Lock();self.trace=[]
  def open(self):
   subject=self
   class Handler(BaseHTTPRequestHandler):
+   protocol_version="HTTP/1.1"
    def log_message(self,*args):pass
    def reply(self,status,body):
+    subject.trace.append({'method':self.command,'path':self.path,'status':status})
     data=canonical(body).encode();self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
    def do_POST(self):
+    length=int(self.headers.get('Content-Length','0'))
+    if not 0<=length<=65536:self.close_connection=True;self.reply(413,{});return
+    raw=self.rfile.read(length)
     if self.headers.get('Authorization')!='Bearer '+CANARY:self.reply(401,{'error':'AUTH_HEADER_NOT_FORWARDED'});return
     if subject.mode=='ERROR':self.reply(503,{'error':'OWNED_TRANSPORT_CONTROL'});return
-    length=int(self.headers.get('Content-Length','0'))
-    if not 0<=length<=65536:self.reply(413,{});return
-    body=json.loads(self.rfile.read(length) or b'{}');parts=self.path.strip('/').split('/')
+    body=json.loads(raw or b'{}');parts=self.path.strip('/').split('/')
     with subject.lock:
      if parts==['orders']:
       key=str(uuid.uuid4());subject.orders[key]={'id':key,'captured':0,'refunded':0,'total':body['units']*body['price'],'state':'CREATED'};self.reply(201,{'id':key});return
@@ -36,7 +39,9 @@ class Subject:
     with subject.lock:
      if len(parts)!=2 or parts[0]!='orders' or parts[1] not in subject.orders:self.reply(404,{});return
      self.reply(200,copy.deepcopy(subject.orders[parts[1]]))
-  self.server=ThreadingHTTPServer(('127.0.0.1',0),Handler);self.thread=Thread(target=self.server.serve_forever,daemon=True);self.thread.start();return self
+  class OwnedServer(ThreadingHTTPServer):
+   request_queue_size=128
+  self.server=OwnedServer(('127.0.0.1',0),Handler);self.thread=Thread(target=self.server.serve_forever,daemon=True);self.thread.start();return self
  def environment(self,label):return {'baseUri':f'http://127.0.0.1:{self.server.server_port}','version':label,'headers':{'Authorization':'Bearer '+CANARY}}
  def close(self):self.server.shutdown();self.server.server_close();self.thread.join(2)
 def binding(model):
@@ -73,6 +78,8 @@ def main():
    if mode!='transport-incomplete':assert ia and ib and ia!=ib
    assert all(CANARY.encode() not in f.read_bytes() for f in (out/mode).rglob('*') if f.is_file()),'Environment credential leaked into campaign evidence or child logs'
    results.append({'mode':mode,'exit':code,'coverage':coverage,'capturedIdsIndependent':bool(ia and ib and ia!=ib),'campaignDigest':summary['campaignDigest']})
-  finally:a.close();b.close()
+  finally:
+   a.close();b.close()
+   for name,subject in [('baseline',a),('candidate',b)]: (out/(mode+'-'+name+'-http-trace.json')).write_text(canonical(subject.trace)+'\n')
  report={'schemaVersion':1,'scope':'OWNED_LOOPBACK_HTTP_WORKFLOW_CONTROLS','distributedInfrastructure':False,'credentialCanaryExcludedFromCampaigns':True,'causalqaJarSha256':args.jar_sha256,'results':results,'status':'VERIFIED'};(out/'checks.json').write_text(canonical(report)+'\n');print(canonical(report))
 if __name__=='__main__':main()
