@@ -118,7 +118,7 @@ def observation_dependencies(value):
  return set()
 def verify_reduction(root,domain,seen,jar,sha):
  reduction=root/'reduction';summary=read(reduction/'reduction.json');check(summary['status']=='CONFIRMED_REDUCTION' and summary['verifiedSignature'] is True,'Unconfirmed reduction')
- case=summary['originalCaseId'];suite=root/'suite';cases=read(suite/'generation.json')['cases'];logical=next(c['path'] for c in cases if c['id']==case);source=read(suite/'cases'/case/'scenario.json');policy=read(suite/'cases'/case/'policy.json')
+ check(summary['upstream']['reducedSteps']<summary['upstream']['originalSteps'],'No actual scenario reduction');case=summary['originalCaseId'];suite=root/'suite';cases=read(suite/'generation.json')['cases'];logical=next(c['path'] for c in cases if c['id']==case);source=read(suite/'cases'/case/'scenario.json');policy=read(suite/'cases'/case/'policy.json')
  manifest=read(reduction/'manifest.json');actual={str(p.relative_to(reduction)).replace('\\','/') for p in reduction.rglob('*') if p.is_file()};check(actual==set(manifest['files'])|{'manifest.json'},'Reduction inventory changed')
  for name,record in manifest['files'].items():
   file=reduction/name;check(not file.is_symlink() and file.stat().st_size==record['bytes'] and hashlib.sha256(file.read_bytes()).hexdigest()==record['sha256'],'Reduction file integrity changed')
