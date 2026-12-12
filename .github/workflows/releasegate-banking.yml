@@ -1,0 +1,66 @@
+name: ReleaseGate banking integration
+on:
+  push:
+    branches: [releasegate-integration]
+    paths: ['releasegate/**', '.github/workflows/releasegate-banking.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  banking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/modelforge-qa
+          ref: 5de51aa9a98f6bed513e8226bc5f43063eed2009
+          path: components/modelforge
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/qa-incidentlab
+          ref: 9f957bae1b75316ca94514818f26a79b76d0eff7
+          path: components/incidentlab
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/CausalQA
+          ref: 12d10bab20a72ed58a31c5393ca6290a3f688308
+          path: runtime/causalqa
+          persist-credentials: false
+      - name: Fetch and verify the accepted runtime
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 \
+            https://github.com/qa-automation-engineering/modelforge-qa/releases/download/v1.0.0/ModelForge-FULL.zip \
+            --output ModelForge-FULL.zip
+          echo '8bfb23cae2636a59df2da9404b17be4ce26176bdfa935ae791a08e7fc4bec790  ModelForge-FULL.zip' | sha256sum --check
+          unzip -q ModelForge-FULL.zip -d runtime
+          install -D runtime/modelforge.jar components/modelforge/target/modelforge.jar
+          python releasegate/releasegate.py doctor --runtime runtime --mode distributed
+      - name: Build the frozen banking services
+        run: mvn -B -f components/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
+      - name: Run ReleaseGate banking acceptance
+        run: |
+          python releasegate/releasegate.py banking-acceptance --runtime runtime \
+            --model-source components/modelforge --incidentlab components/incidentlab --out results
+      - name: Retain the verified result and source facts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-banking-evidence
+          path: |
+            results/run.json
+            results/index.html
+            results/campaign.log
+            results/verifier.log
+            results/evidence
+          if-no-files-found: warn
