@@ -64,19 +64,19 @@ public final class LabCampaign {
                 Object selected=cases.stream().filter(c->{var ops=Json.list(Json.at(c,"/path")).stream().map(x->Json.str(Json.at(x,"/operation"))).toList();String trigger=domain.equals("banking")?"RETRY_SAME_KEY":domain.equals("subscriptions")?"SUSPEND":"CANCEL";return ops.contains(trigger)&&ops.indexOf(trigger)<ops.size()-1&&!ops.contains("TRANSFER_WITH_LOST_ACK");}).sorted(Comparator.comparingInt((Object c)->Json.list(Json.at(c,"/path")).size()).reversed().thenComparing(c->Json.str(Json.at(c,"/id")))).findFirst().orElseThrow();
                 String selectedId=Json.str(Json.at(selected,"/id"));
                 // The signature comes from a fresh real comparison, never from an anticipated model failure.
-                Path discovery=out.resolve("reduction-discovery");Files.createDirectories(discovery);
+                Path discovery=out.resolve("reduction-discovery");Files.createDirectories(discovery);String signature;
                 try(var a=new ControlServer(driver(domain,"CLEAN",pg,kafka,incident,discovery.resolve("baseline"),false),discovery.resolve("baseline/raw"));var b=new ControlServer(driver(domain,variant,pg,kafka,incident,discovery.resolve("candidate"),false),discovery.resolve("candidate/raw"))){
                     Path ea=discovery.resolve("baseline-env.json"),eb=discovery.resolve("candidate-env.json");Json.writeNew(ea,a.environment("baseline"));Json.writeNew(eb,b.environment("candidate"));
                     CausalBridge.execute(suite,jar,hash,variant,selectedId,discovery.resolve("campaign"),ea,eb,Duration.ofMinutes(3),new AtomicBoolean(),lock);
                     Object rec=Json.list(Json.at(Json.read(discovery.resolve("campaign/execution-index.json")),"/results")).stream().filter(x->selectedId.equals(Json.at(x,"/caseId"))).findFirst().orElseThrow();
                     String semantic=domain.equals("banking")?"bank-single-effect":domain.equals("subscriptions")?"subscriptions-entitlement":"orders-refund-exact";
-                    String signature=Json.list(Json.at(rec,"/signatures")).stream().map(Json::str).filter(x->x.startsWith("invariant|"+semantic+"-")).min(Comparator.comparingInt(x->Integer.parseInt(x.substring(x.lastIndexOf('-')+1)))).orElseThrow(()->new IllegalStateException("No observed invariant signature for reduction"));
-                    Object reduced=CausalReducer.minimize(suite,selectedId,signature,jar,hash,out.resolve("reduction"),(evidence,remaining)->{
+                    signature=Json.list(Json.at(rec,"/signatures")).stream().map(Json::str).filter(x->x.startsWith("invariant|"+semantic+"-")).min(Comparator.comparingInt(x->Integer.parseInt(x.substring(x.lastIndexOf('-')+1)))).orElseThrow(()->new IllegalStateException("No observed invariant signature for reduction"));
+                } // Release all discovery JVMs and JDBC pools before allocating a fresh trial.
+                Object reduced=CausalReducer.minimize(suite,selectedId,signature,jar,hash,out.resolve("reduction"),(evidence,remaining)->{
                         ControlServer x=new ControlServer(driver(domain,"CLEAN",pg,kafka,incident,evidence.resolve("baseline"),false),evidence.resolve("baseline/raw"));
                         try{ControlServer y=new ControlServer(driver(domain,variant,pg,kafka,incident,evidence.resolve("candidate"),false),evidence.resolve("candidate/raw"));return new CausalReducer.Environments(x.environment("baseline"),y.environment("candidate"),()->{try{x.close();}finally{y.close();}});}catch(Exception ex){x.close();throw ex;}
                     });
-                    if(!Boolean.TRUE.equals(Json.at(reduced,"/verifiedSignature"))||Json.integer(Json.at(reduced,"/upstream/reducedSteps"))>=Json.integer(Json.at(reduced,"/upstream/originalSteps")))accepted=false;
-                }
+                if(!Boolean.TRUE.equals(Json.at(reduced,"/verifiedSignature"))||Json.integer(Json.at(reduced,"/upstream/reducedSteps"))>=Json.integer(Json.at(reduced,"/upstream/originalSteps")))accepted=false;
             }
         }finally{Json.writeNew(out.resolve("matrix-summary.json"),Json.obj("schemaVersion",1,"domain",domain,"expectedComparisons",26,"recordedComparisons",results.size(),"complete",results.size()==26,"expectationsMet",accepted,"results",results));}
         if(!accepted||results.size()!=26)System.exit(3);
