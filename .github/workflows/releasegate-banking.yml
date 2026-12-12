@@ -2,7 +2,7 @@ name: ReleaseGate banking integration
 on:
   push:
     branches: [releasegate-integration]
-    paths: ['releasegate/banking.py', 'releasegate/components.lock.json', '.github/workflows/releasegate-banking.yml']
+    paths: ['releasegate/banking.py', '.github/workflows/releasegate-banking.yml']
   workflow_dispatch:
 permissions:
   contents: read

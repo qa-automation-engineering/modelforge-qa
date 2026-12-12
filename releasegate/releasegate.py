@@ -91,6 +91,10 @@ def main():
     orderflow.add_argument("--source", required=True, type=Path)
     orderflow.add_argument("--out", required=True, type=Path)
     orderflow.add_argument("--repetitions", type=int, choices=range(1, 4), default=3)
+    performance = commands.add_parser("performance-acceptance", help="Run the LoadTrace controls")
+    performance.add_argument("--runtime", required=True, type=Path)
+    performance.add_argument("--source", required=True, type=Path)
+    performance.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     if args.command == "banking-acceptance":
         from banking import run_banking
@@ -103,6 +107,9 @@ def main():
         return run_orderflow(
             args.runtime.resolve(), args.source.resolve(), args.out.resolve(), args.repetitions,
         )
+    if args.command == "performance-acceptance":
+        from orderflow.performance import run_performance
+        return run_performance(args.runtime.resolve(), args.source.resolve(), args.out.resolve())
     result = doctor(args.runtime.resolve(), args.mode)
     print(json.dumps(result, indent=2))
     return 4 if result["issues"] else 0

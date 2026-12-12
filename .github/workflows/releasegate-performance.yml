@@ -1,0 +1,45 @@
+name: ReleaseGate LoadTrace integration
+on:
+  push:
+    branches: [releasegate-integration]
+    paths: ['releasegate/orderflow/performance.py', '.github/workflows/releasegate-performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/OrderFlow-API-Quality-Platform
+          ref: 0a6aadf72c0a0473d7bbb0a157579594dc70b7d3
+          path: components/orderflow
+          persist-credentials: false
+      - name: Fetch and verify the accepted runtime
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 \
+            https://github.com/qa-automation-engineering/modelforge-qa/releases/download/v1.0.0/ModelForge-FULL.zip \
+            --output ModelForge-FULL.zip
+          echo '8bfb23cae2636a59df2da9404b17be4ce26176bdfa935ae791a08e7fc4bec790  ModelForge-FULL.zip' | sha256sum --check
+          unzip -q ModelForge-FULL.zip -d runtime
+      - name: Run ReleaseGate load controls
+        run: |
+          python releasegate/releasegate.py performance-acceptance --runtime runtime \
+            --source components/orderflow --out results
+      - name: Retain the workload and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-loadtrace-evidence
+          path: results
+          if-no-files-found: warn

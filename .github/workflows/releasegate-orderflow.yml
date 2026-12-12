@@ -2,7 +2,7 @@ name: ReleaseGate OrderFlow integration
 on:
   push:
     branches: [releasegate-integration]
-    paths: ['releasegate/orderflow/**', '.github/workflows/releasegate-orderflow.yml']
+    paths: ['releasegate/orderflow/run.py', 'releasegate/orderflow/compose_lab.py', 'releasegate/orderflow/adapter.py', 'releasegate/orderflow/write_model.py', '.github/workflows/releasegate-orderflow.yml']
   workflow_dispatch:
 permissions:
   contents: read
