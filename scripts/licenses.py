@@ -19,7 +19,10 @@ def main():
   with zipfile.ZipFile(jar) as z:
    for name in sorted(z.namelist()):
     if name.startswith('META-INF/maven/') and name.endswith('/pom.xml'):
-     parts=name.split('/');group,artifact=parts[-3:-1];text=z.read(name);doc=ET.fromstring(text);version=doc.findtext('m:version',namespaces=NS) or doc.findtext('m:parent/m:version',namespaces=NS);items=licenses(text)
+     parts=name.split('/');group,artifact=parts[-3:-1];text=z.read(name);doc=ET.fromstring(text);version=doc.findtext('m:version',namespaces=NS) or doc.findtext('m:parent/m:version',namespaces=NS);props_name=name[:-7]+'pom.properties'
+     if props_name in z.namelist():
+      props=dict(line.split('=',1) for line in z.read(props_name).decode().splitlines() if '=' in line and not line.startswith('#'));version=props.get('version',version)
+     items=licenses(text)
      if not items and group in ['io.modelforge','io.causalqa']:items=[dict(name='MIT License',url='https://github.com/qa-automation-engineering/'+('CausalQA/blob/12d10bab20a72ed58a31c5393ca6290a3f688308/LICENSE' if group=='io.causalqa' else 'modelforge-qa/blob/main/LICENSE'),basis='Repository-level license, not inferred from missing POM metadata')]
      rows.append(dict(distribution=jar.name,groupId=group,artifactId=artifact,declaredVersion=version,licenses=items,status='RESOLVED' if items else 'REVIEW_REQUIRED'))
  args.out.parent.mkdir(parents=True,exist_ok=True);args.out.write_text(json.dumps(dict(scope='Embedded Maven POM licenses; excludes JDK/container OS and non-Maven bundled resources',components=rows,unresolved=sum(not r['licenses'] for r in rows)),indent=2));print('LICENSE_INVENTORY',len(rows),'unresolved',sum(not r['licenses'] for r in rows))
