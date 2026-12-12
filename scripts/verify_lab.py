@@ -140,7 +140,7 @@ def verify_reduction(root,domain,seen,jar,sha):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('evidence',type=pathlib.Path);p.add_argument('--causalqa-jar',type=pathlib.Path,required=True);p.add_argument('--jar-sha256',required=True);p.add_argument('--allow-partial',action='store_true');args=p.parse_args();root=args.evidence
- check(hashlib.sha256(args.causalqa_jar.read_bytes()).hexdigest()==args.jar_sha256,'Target pin mismatch');summary=read(root/'matrix-summary.json');plan=read(root/'plan.json');seen=set();count=0;indices=[]
+ check(not list(root.rglob('*-config.json')),'Retained owned credential configuration');check(hashlib.sha256(args.causalqa_jar.read_bytes()).hexdigest()==args.jar_sha256,'Target pin mismatch');summary=read(root/'matrix-summary.json');plan=read(root/'plan.json');seen=set();count=0;indices=[]
  for trial in sorted(root.glob('trial-*')):
   record=verify_trial(trial,summary['domain'],seen);index=read(trial/'selection.json')['planIndex'];indices.append(index);check(plan[index]['variant']==read(trial/'selection.json')['variant'],'Matrix plan substitution')
   # Recompute the immutable target and suite semantics as well as native source facts.
