@@ -12,4 +12,4 @@ async function refresh(){try{const s=await api('/api/session');nonce=s.nonce;con
 $('generate').onclick=async()=>{try{$('job-error').textContent='';const j=await api('/api/generate',{model:$('model').value,bindings:$('bindings').value,strategy:$('strategy').value,seed:$('seed').value,maxCases:$('max-cases').value,seconds:$('seconds').value});display(j);await refresh();}catch(e){error('job-error',e);}};
 $('cancel').onclick=async()=>{try{await api('/api/cancel',{jobId:current});await refresh();}catch(e){error('job-error',e);}};
 $('execute').onclick=async()=>{try{display(await api('/api/execute',{jobId:current}));await refresh();}catch(e){error('job-error',e);}};
-(async()=>{await refresh();await load();poll=setInterval(refresh,1000);})();window.addEventListener('pagehide',()=>clearInterval(poll));
+(async()=>{await refresh();await load();if(location.hash==='#exploration')tab('exploration');poll=setInterval(refresh,1000);})();window.addEventListener('pagehide',()=>clearInterval(poll));

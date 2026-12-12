@@ -6,7 +6,36 @@ on:
 permissions:
   contents: read
 jobs:
+  target:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/CausalQA
+          ref: 12d10bab20a72ed58a31c5393ca6290a3f688308
+          path: target/causalqa
+      - run: python scripts/prepare_causalqa.py --source target/causalqa --out target/causalqa-integration --jar target/causalqa.jar --workspace-extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-integration-target
+          path: |
+            target/causalqa.jar
+            target/causalqa.build-receipt.json
+            target/causalqa-integration/workspace-extension.json
   distributed:
+    needs: target
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -33,18 +62,23 @@ jobs:
           repository: qa-automation-engineering/CausalQA
           ref: 12d10bab20a72ed58a31c5393ca6290a3f688308
           path: target/causalqa
-      - name: Pin published CausalQA artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-integration-target
+          path: target
+      - name: Verify integration target receipt
         run: |
-          curl --fail --location --retry 3 https://github.com/qa-automation-engineering/CausalQA/releases/download/v1.0.0/causalqa-1.0.0.jar -o target/causalqa.jar
-          echo 'a2f4e23b910c3581e89377081b506455b95ad9487445611243d2a943ed4bd030  target/causalqa.jar' | sha256sum --check
+          python -c "import json,hashlib,pathlib; p=pathlib.Path('target'); r=json.loads((p/'causalqa.build-receipt.json').read_text()); assert r['sourceCommit']=='12d10bab20a72ed58a31c5393ca6290a3f688308'; assert r['javaSourcesUnchanged']; assert r['jarSha256']==hashlib.sha256((p/'causalqa.jar').read_bytes()).hexdigest()"
+          echo "CAUSALQA_SHA256=$(sha256sum target/causalqa.jar | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - run: python scripts/build.py
       - run: mvn -B -DskipTests install
       - run: mvn -B -f target/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
+      - run: mvn -B -f docker-transport/pom.xml -DskipTests install
       - run: mvn -B -f lab/pom.xml -DskipTests package
       - name: Fresh distributed matrix and reproductions
         run: java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/distributed-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }}
       - name: Independently recompute raw facts and target decisions
-        run: python scripts/verify_lab.py target/distributed-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 a2f4e23b910c3581e89377081b506455b95ad9487445611243d2a943ed4bd030
+        run: python scripts/verify_lab.py target/distributed-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 ${{ env.CAUSALQA_SHA256 }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

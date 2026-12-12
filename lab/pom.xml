@@ -3,6 +3,11 @@
  <groupId>io.modelforge</groupId><artifactId>modelforge-lab</artifactId><version>0.2.0-SNAPSHOT</version>
  <properties><java.version>21</java.version><maven.compiler.release>21</maven.compiler.release><testcontainers.version>1.21.4</testcontainers.version><postgresql.version>42.7.15</postgresql.version><log4j2.version>2.26.1</log4j2.version><commons-lang3.version>3.22.0</commons-lang3.version></properties>
  <dependencyManagement><dependencies>
+<dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers</artifactId><version>1.21.4</version><exclusions><exclusion><groupId>com.github.docker-java</groupId><artifactId>docker-java-transport-zerodep</artifactId></exclusion></exclusions></dependency>
+<dependency><groupId>com.github.docker-java</groupId><artifactId>docker-java-api</artifactId><version>3.7.1</version></dependency>
+<dependency><groupId>com.github.docker-java</groupId><artifactId>docker-java-transport</artifactId><version>3.7.1</version></dependency>
+<dependency><groupId>com.github.docker-java</groupId><artifactId>docker-java-transport-zerodep</artifactId><version>3.7.1</version></dependency>
+
   <dependency><groupId>com.fasterxml.jackson</groupId><artifactId>jackson-bom</artifactId><version>2.21.9</version><type>pom</type><scope>import</scope></dependency>
   <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-bom</artifactId><version>${testcontainers.version}</version><type>pom</type><scope>import</scope></dependency>
   <dependency><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId><version>1.28.0</version></dependency>
@@ -10,6 +15,7 @@
   <dependency><groupId>org.xerial.snappy</groupId><artifactId>snappy-java</artifactId><version>1.1.10.12</version></dependency>
  </dependencies></dependencyManagement>
  <dependencies>
+  <dependency><groupId>io.modelforge</groupId><artifactId>docker-transport-secure</artifactId><version>3.7.1-mf1</version></dependency>
   <dependency><groupId>io.modelforge</groupId><artifactId>modelforge-qa</artifactId><version>0.2.0-SNAPSHOT</version></dependency>
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>
   <dependency><groupId>org.apache.kafka</groupId><artifactId>kafka-clients</artifactId></dependency>

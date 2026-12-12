@@ -49,7 +49,7 @@ public final class LabCampaign {
                             Path envA=trial.resolve("baseline-env.json"),envB=trial.resolve("candidate-env.json");Json.writeNew(envA,baseline.environment("baseline"));Json.writeNew(envB,candidate.environment("candidate"));
                             int exit=CausalBridge.execute(suite,jar,hash,variant,caseId,trial.resolve("campaign"),envA,envB,Duration.ofMinutes(3),new AtomicBoolean(),lock);
                             Object record=Json.list(Json.at(Json.read(trial.resolve("campaign/execution-index.json")),"/results")).stream().filter(x->caseId.equals(Json.at(x,"/caseId"))).findFirst().orElseThrow();
-                            String status=Json.str(Json.at(record,"/status"));boolean expected=Set.of("CLEAN","ALLOWED_METADATA").contains(variant)?Set.of("PASS","EXPECTED_CHANGE").contains(status):status.equals("REGRESSION")&&Json.list(Json.at(record,"/signatures")).stream().anyMatch(x->Json.str(x).startsWith("invariant|"));
+                            String status=Json.str(Json.at(record,"/status"));boolean expected=Set.of("CLEAN","ALLOWED_METADATA").contains(variant)?Set.of("PASS","EXPECTED_CHANGE").contains(status):status.equals("REGRESSION")&&Json.list(Json.at(record,"/signatures")).stream().anyMatch(x->Json.str(x).startsWith("invariant|"+expectedInvariant(domain,variant)+"-"));
                             if(!Boolean.TRUE.equals(Json.at(record,"/complete")))expected=false;
                             Object result=Json.obj("planIndex",i,"variant",variant,"caseId",caseId,"aggregateExit",exit,"selectedResult",record,"expectationMet",expected);Json.writeNew(trial.resolve("result.json"),result);results.add(result);accepted&=expected;
                         }
@@ -81,6 +81,8 @@ public final class LabCampaign {
         }finally{Json.writeNew(out.resolve("matrix-summary.json"),Json.obj("schemaVersion",1,"domain",domain,"expectedComparisons",26,"recordedComparisons",results.size(),"complete",results.size()==26,"expectationsMet",accepted,"results",results));}
         if(!accepted||results.size()!=26)System.exit(3);
     }
+    private static String expectedInvariant(String domain,String variant){return switch(variant){
+        case "DOUBLE_CAPTURE"->"orders-capture-exact";case "DOUBLE_RENEW"->"subscriptions-capture-exact";case "REFUND_SHORT"->domain+"-refund-exact";case "LEAK_STOCK"->"orders-reserve-release";case "STALE_ENTITLEMENT"->"subscriptions-entitlement";case "DUPLICATE_APPLY"->domain.equals("banking")?"bank-ledger-projection":domain+"-event-dedup";case "NO_IDEMPOTENCY","LOST_ACK_RETRY"->"bank-single-effect";case "UNSAFE_CONCURRENCY"->"bank-nonnegative";default->throw new IllegalArgumentException("Not a defect variant");};}
     private static DomainDriver driver(String domain,String variant,PostgreSQLContainer<?> pg,KafkaContainer kafka,Path incident,Path work,boolean proxy)throws Exception{
         if(domain.equals("banking"))return new BankDriver(new BankSide(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword(),kafka.getBootstrapServers(),variant,incident,work,proxy));
         return new CommerceDriver(new SubjectPair(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword(),kafka.getBootstrapServers(),domain,variant,work));

@@ -1,0 +1,54 @@
+name: ModelForge distributed smoke
+on:
+  push:
+    branches: [main, development-completion]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  distributed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [orders, subscriptions, banking]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/qa-incidentlab
+          ref: 9f957bae1b75316ca94514818f26a79b76d0eff7
+          path: target/incidentlab
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/CausalQA
+          ref: 12d10bab20a72ed58a31c5393ca6290a3f688308
+          path: target/causalqa
+      - name: Pin published CausalQA artifact
+        run: |
+          curl --fail --location --retry 3 https://github.com/qa-automation-engineering/CausalQA/releases/download/v1.0.0/causalqa-1.0.0.jar -o target/causalqa.jar
+          echo 'a2f4e23b910c3581e89377081b506455b95ad9487445611243d2a943ed4bd030  target/causalqa.jar' | sha256sum --check
+      - run: python scripts/build.py
+      - run: mvn -B -DskipTests install
+      - run: mvn -B -f target/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
+      - run: mvn -B -f docker-transport/pom.xml -DskipTests install
+      - run: mvn -B -f lab/pom.xml -DskipTests package
+      - name: First fresh clean comparison
+        run: set +e; java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/smoke-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }} --limit 1; code=$?; test "$code" -eq 3
+      - name: Independently recompute raw facts and target decisions
+        run: python scripts/verify_lab.py target/smoke-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 a2f4e23b910c3581e89377081b506455b95ad9487445611243d2a943ed4bd030 --allow-partial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.domain }}
+          path: target/smoke-${{ matrix.domain }}
+          retention-days: 30

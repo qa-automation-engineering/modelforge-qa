@@ -53,8 +53,14 @@ def recompute(raw,domain):
  return state,settled
 
 def verify_trial(trial,domain,seen):
- selection=read(trial/'selection.json');result=read(trial/'result.json');record=result['selectedResult'];case=selection['caseId'];path=selection['modelPath']['path']
+ selection=read(trial/'selection.json');check(not list(trial.glob('*/raw/failure-*.json')),'Retained subject failure');result=read(trial/'result.json');record=result['selectedResult'];case=selection['caseId'];path=selection['modelPath']['path']
  check(record['execution']=='RECORDED' and record['complete'],'Incomplete target comparison')
+ check(result['expectationMet'] is True,'Unexpected experiment outcome')
+ variant=selection['variant']
+ if variant in ['CLEAN','ALLOWED_METADATA']:check(record['gateExit']==0 and record['releaseAllowed'],'Clean/allowed comparison blocked')
+ else:
+  invariant={'DOUBLE_CAPTURE':'orders-capture-exact','DOUBLE_RENEW':'subscriptions-capture-exact','REFUND_SHORT':domain+'-refund-exact','LEAK_STOCK':'orders-reserve-release','STALE_ENTITLEMENT':'subscriptions-entitlement','DUPLICATE_APPLY':'bank-ledger-projection' if domain=='banking' else domain+'-event-dedup','NO_IDEMPOTENCY':'bank-single-effect','LOST_ACK_RETRY':'bank-single-effect','UNSAFE_CONCURRENCY':'bank-nonnegative'}[variant]
+  check(record['gateExit']==2 and any(s.startswith('invariant|'+invariant+'-') for s in record['signatures']),'Intended semantic failure signature missing')
  check(record['caseId']==case==result['caseId'],'Case substituted')
  bundle=trial/'campaign'/case/'causalqa-evidence'/record['bundleId']
  for side in ['baseline','candidate']:
@@ -69,7 +75,11 @@ def verify_trial(trial,domain,seen):
    if negative:
     check(facts['businessStatus']==422,'Negative business outcome absent')
     fields=['aggregate','keys','ledger','outbox'] if domain!='banking' else ['accounts','transfers','ledger','outbox']
-    for key in fields:check(facts['before'][key]==facts['after'][key],'Rejected command has side effects')
+    for key in fields:
+     before=facts['before'][key];after=facts['after'][key]
+     if key=='outbox':
+      before=[{k:v for k,v in row.items() if k not in ('published','published_at')} for row in before];after=[{k:v for k,v in row.items() if k not in ('published','published_at')} for row in after]
+     check(before==after,'Rejected command has business side effects')
    if domain!='banking':
     flags={'RETRY_PAY':'paymentRetried','RETRY_CANCEL':'cancelRetried','DUPLICATE_EVENT':'eventDuplicated','INVALID_PAY':'negativeChecked','INVALID_RENEW':'negativeChecked','RENEW':'renewed','RETRY_RENEW':'renewRetried','SUSPEND':'suspended','RESTORE':'restored'}
     if op in flags:history[flags[op]]=True
