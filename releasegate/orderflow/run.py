@@ -8,6 +8,7 @@ import tempfile
 from uuid import UUID, uuid4
 
 from banking import check_revision, launch, render_report, write_json
+from evidence import seal
 from releasegate import doctor, LOCK_PATH
 from .adapter import serve
 from .compose_lab import Stack, unpack_source
@@ -117,4 +118,5 @@ def run_orderflow(runtime, source, out, repetitions):
             result.update(status="INCOMPLETE", message="OrderFlow acceptance was interrupted")
         write_json(out / "run.json", result)
         render_report(out, result)
+        seal(out)
     return 0 if result["status"] == "PASSED" else 4

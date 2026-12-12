@@ -7,7 +7,9 @@ from pathlib import Path
 import subprocess
 import sys
 import uuid
+from urllib.parse import quote
 
+from evidence import seal
 from releasegate import LOCK_PATH, command, doctor
 
 
@@ -80,6 +82,16 @@ def render_report(run, result):
     )
     diagnostic = escape(result.get("message", ""))
     title = f'ReleaseGate {escape(result["profile"])} acceptance'
+    supported = {"report.html", "loadtrace-report.html", "baseline-raw-facts.json",
+                 "candidate-raw-facts.json", "matrix-summary.json", "reduction.json"}
+    evidence = [path for path in sorted(run.rglob("*"))
+                if path.name in supported and path.is_file() and not path.is_symlink()]
+    links = "".join(
+        f'<li><a href="{quote(path.relative_to(run).as_posix())}">'
+        f'{escape(path.relative_to(run).as_posix())}</a></li>'
+        for path in evidence[:50]
+    )
+    evidence_section = f"<h2>Evidence</h2><ul>{links}</ul>" if links else ""
     (run / "index.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -87,7 +99,8 @@ def render_report(run, result):
         '<style>body{font:16px system-ui;margin:3rem auto;max-width:60rem;padding:0 1rem}'
         'td,th{padding:.5rem;text-align:left;border-bottom:1px solid #ccc}</style>'
         f'<h1>{title}</h1><p>{escape(result["status"])}</p>'
-        f'<p>{diagnostic}</p><table>{rows}</table><p><a href="run.json">Run record</a></p>',
+        f'<p>{diagnostic}</p><table>{rows}</table>{evidence_section}'
+        '<p><a href="run.json">Run record</a></p>',
         encoding="utf-8",
     )
 
@@ -137,5 +150,6 @@ def run_banking(runtime, model_source, incidentlab, run):
         result["finishedAt"] = datetime.now(timezone.utc).isoformat()
         write_json(run / "run.json", result)
         render_report(run, result)
+        seal(run)
     print(json.dumps(result, indent=2))
     return 0 if result["status"] == "PASSED" else 4

@@ -59,6 +59,7 @@ jobs:
           name: releasegate-banking-evidence
           path: |
             results/run.json
+            results/evidence-manifest.json
             results/index.html
             results/campaign.log
             results/verifier.log

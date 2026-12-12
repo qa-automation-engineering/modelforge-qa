@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="releasegate-token" content="RELEASEGATE_TOKEN">
+  <title>ReleaseGate</title>
+  <style>
+    :root{font:16px/1.5 system-ui;color:#172222;background:#f4f8f6}
+    body{margin:0} header,main{max-width:64rem;margin:auto;padding:1.5rem}
+    header{border-bottom:1px solid #d5e0dc} h1{font-size:1.7rem;margin:0}
+    h2{font-size:1.15rem} section{background:white;border:1px solid #d5e0dc;border-radius:.65rem;padding:1rem;margin-bottom:1rem}
+    select,button{font:inherit;padding:.45rem .7rem;border-radius:.35rem;border:1px solid #9aaca4}
+    button{background:#e2f5eb;color:#163b2b;font-weight:650;cursor:pointer} button:disabled{opacity:.55}
+    ul{list-style:none;padding:0}li{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;padding:.5rem 0;border-top:1px solid #d5e0dc}
+    li p{flex-basis:100%;margin:.1rem 0;color:#43524d} a{color:#165b47} time{color:#43524d}
+  </style>
+</head>
+<body>
+<header><h1>ReleaseGate</h1></header>
+<main>
+<section>
+  <h2>Run acceptance</h2>
+  <form id="run">
+    <label for="profile">Profile</label>
+    <select id="profile">
+      <option value="incidentlab">IncidentLab · banking reliability</option>
+      <option value="orderflow">OrderFlow · business regression</option>
+      <option value="loadtrace">LoadTrace · performance budget</option>
+    </select>
+    <button type="submit">Run</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+</section>
+<section>
+  <h2>Run history</h2>
+  <ul id="history"></ul>
+</section>
+</main>
+<script>
+  const token = document.querySelector('meta[name="releasegate-token"]').content;
+  const form = document.querySelector('#run');
+  const statusText = document.querySelector('#status');
+  const historyList = document.querySelector('#history');
+  const names = {incidentlab: 'IncidentLab', orderflow: 'OrderFlow', loadtrace: 'LoadTrace'};
+  function item(tag, value) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    return node;
+  }
+  async function refresh() {
+    try {
+      const response = await fetch('/api/jobs');
+      if (!response.ok) throw Error('Run history is unavailable.');
+      const jobs = await response.json();
+      form.querySelector('button').disabled = jobs.some(job => job.status === 'RUNNING');
+      historyList.replaceChildren();
+      for (const job of jobs) {
+        const row = item('li', '');
+        row.append(item('strong', names[job.profile]), item('span', job.status),
+          item('time', new Date(job.startedAt).toLocaleString()));
+        if (job.runId) {
+          const report = item('a', 'Open report');
+          report.href = '/runs/' + encodeURIComponent(job.jobId) + '/index.html';
+          row.append(report);
+        }
+        if (job.message) row.append(item('p', job.message));
+        historyList.append(row);
+      }
+    } catch (error) {
+      statusText.textContent = error.message;
+    }
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    form.querySelector('button').disabled = true;
+    try {
+      const response = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-ReleaseGate-Token': token},
+        body: JSON.stringify({profile: document.querySelector('#profile').value})
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.message || 'The run could not start.');
+      statusText.textContent = 'Started ' + names[result.profile] + '.';
+    } catch (error) {
+      statusText.textContent = error.message;
+    }
+    await refresh();
+  });
+  refresh();
+  setInterval(refresh, 1500);
+</script>
+</body>
+</html>

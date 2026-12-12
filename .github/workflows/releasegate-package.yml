@@ -1,0 +1,42 @@
+name: ReleaseGate clean package acceptance
+on:
+  push:
+    branches: [releasegate-integration]
+    paths: ['releasegate/package_release.py', '.github/workflows/releasegate-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Assemble and extract into a clean directory
+        run: |
+          python releasegate/package_release.py --out package
+          (cd package && sha256sum --check SHA256SUMS)
+          unzip -q package/ReleaseGate.zip -d clean-test
+          python clean-test/ReleaseGate/bootstrap.py --install-dir clean-test/install
+      - name: Verify the browser-to-evidence user journey
+        run: |
+          python releasegate/browser_acceptance.py --distribution clean-test/ReleaseGate \
+            --install-dir clean-test/install
+      - name: Retain the package and tested evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-verified-distribution
+          path: |
+            package
+            clean-test/install/runs
+          if-no-files-found: warn

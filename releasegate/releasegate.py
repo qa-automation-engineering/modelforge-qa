@@ -95,6 +95,16 @@ def main():
     performance.add_argument("--runtime", required=True, type=Path)
     performance.add_argument("--source", required=True, type=Path)
     performance.add_argument("--out", required=True, type=Path)
+    serve = commands.add_parser("serve", help="Open the loopback ReleaseGate workspace")
+    serve.add_argument("--install-dir", type=Path)
+    serve.add_argument("--runtime", type=Path)
+    serve.add_argument("--model-source", type=Path)
+    serve.add_argument("--incidentlab", type=Path)
+    serve.add_argument("--orderflow", type=Path)
+    serve.add_argument("--runs", type=Path)
+    serve.add_argument("--port", type=int, default=18782)
+    verify = commands.add_parser("verify", help="Check a retained evidence bundle")
+    verify.add_argument("--bundle", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "banking-acceptance":
         from banking import run_banking
@@ -110,6 +120,26 @@ def main():
     if args.command == "performance-acceptance":
         from orderflow.performance import run_performance
         return run_performance(args.runtime.resolve(), args.source.resolve(), args.out.resolve())
+    if args.command == "serve":
+        from workspace import serve_workspace
+        if args.install_dir:
+            layout = json.loads((args.install_dir / "workspace.json").read_text(encoding="utf-8"))
+            paths = [Path(layout[key]) for key in
+                     ("runs", "runtime", "modelSource", "incidentlab", "orderflow")]
+        else:
+            paths = [args.runs, args.runtime, args.model_source, args.incidentlab, args.orderflow]
+            if any(path is None for path in paths):
+                serve.error("Provide --install-dir or every source and runtime path")
+        serve_workspace(*(path.resolve() for path in paths), args.port)
+        return 0
+    if args.command == "verify":
+        from evidence import verify as verify_bundle
+        try:
+            print(json.dumps(verify_bundle(args.bundle.resolve()), indent=2))
+        except (OSError, ValueError, KeyError) as error:
+            print(json.dumps({"integrity": "INVALID", "message": str(error)}))
+            return 4
+        return 0
     result = doctor(args.runtime.resolve(), args.mode)
     print(json.dumps(result, indent=2))
     return 4 if result["issues"] else 0
