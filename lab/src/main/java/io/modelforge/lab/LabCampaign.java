@@ -35,8 +35,8 @@ public final class LabCampaign {
         var plan=new ArrayList<Object>();for(int repeat=0;repeat<3;repeat++)for(String variant:VARIANTS.get(domain))plan.add(Json.obj("kind","MATRIX","repeat",repeat,"variant",variant));
         for(int repeat=0;repeat<2;repeat++)for(String variant:VARIANTS.get(domain).subList(1,5))plan.add(Json.obj("kind","REPRODUCE","repeat",repeat,"variant",variant));
         Json.writeNew(out.resolve("plan.json"),plan);var results=new ArrayList<Object>();boolean accepted=true;
-        try(var pg=new PostgreSQLContainer<>(DockerImageName.parse("postgres:16.6-alpine"));var kafka=new KafkaContainer(DockerImageName.parse("apache/kafka-native:3.9.0"))){
-            pg.withLabel("io.modelforge.owner",source);kafka.withLabel("io.modelforge.owner",source);pg.start();kafka.start();
+        try(var pg=new PostgreSQLContainer<>(DockerImageName.parse("postgres:16.6-alpine"));var kafka=new KafkaContainer(DockerImageName.parse("apache/kafka:3.9.1"))){
+            pg.withLabel("io.modelforge.owner",source);kafka.withLabel("io.modelforge.owner",source);pg.start();try{kafka.start();}catch(Exception failure){Files.writeString(out.resolve("kafka-startup.log"),kafka.getLogs());throw failure;}
             Json.writeNew(out.resolve("infrastructure.json"),Json.obj("modelForgeSourceCommit",source,"causalqaSourceCommit",targetSource,"causalqaJarSha256",hash,"incidentLabSourceCommit",BankSide.SOURCE,"postgresImageId",pg.getContainerInfo().getImageId(),"kafkaImageId",kafka.getContainerInfo().getImageId(),"postgresContainer",pg.getContainerId(),"kafkaContainer",kafka.getContainerId()));
             for(int i=0;i<Math.min(limit,plan.size());i++){
                 var item=Json.map(plan.get(i));String variant=Json.str(item.get("variant"));Object selected=select(cases,domain,variant);String caseId=Json.str(Json.at(selected,"/id"));Path trial=out.resolve(String.format(Locale.ROOT,"trial-%03d",i));Files.createDirectory(trial);Json.writeNew(trial.resolve("selection.json"),Json.obj("planIndex",i,"kind",item.get("kind"),"repeat",item.get("repeat"),"variant",variant,"caseId",caseId,"modelPath",selected));
@@ -58,6 +58,25 @@ public final class LabCampaign {
                 // Credentials are ephemeral and excluded from retained evidence; process logs stay available.
                 try(var paths=Files.walk(trial)){for(Path p:paths.filter(x->x.getFileName().toString().endsWith("-config.json")).toList())Files.delete(p);}
                 System.out.println("LAB_TRIAL "+domain+" "+i+" "+variant+" accepted="+accepted);
+            }
+            if(limit==26&&accepted){
+                String variant=domain.equals("banking")?"NO_IDEMPOTENCY":"REFUND_SHORT";
+                Object selected=cases.stream().filter(c->{var ops=Json.list(Json.at(c,"/path")).stream().map(x->Json.str(Json.at(x,"/operation"))).toList();return ops.contains(domain.equals("banking")?"RETRY_SAME_KEY":"CANCEL")&&!ops.contains("TRANSFER_WITH_LOST_ACK");}).sorted(Comparator.comparingInt((Object c)->Json.list(Json.at(c,"/path")).size()).reversed().thenComparing(c->Json.str(Json.at(c,"/id")))).findFirst().orElseThrow();
+                String selectedId=Json.str(Json.at(selected,"/id"));
+                // The signature comes from a fresh real comparison, never from an anticipated model failure.
+                Path discovery=out.resolve("reduction-discovery");Files.createDirectories(discovery);
+                try(var a=new ControlServer(driver(domain,"CLEAN",pg,kafka,incident,discovery.resolve("baseline"),false),discovery.resolve("baseline/raw"));var b=new ControlServer(driver(domain,variant,pg,kafka,incident,discovery.resolve("candidate"),false),discovery.resolve("candidate/raw"))){
+                    Path ea=discovery.resolve("baseline-env.json"),eb=discovery.resolve("candidate-env.json");Json.writeNew(ea,a.environment("baseline"));Json.writeNew(eb,b.environment("candidate"));
+                    CausalBridge.execute(suite,jar,hash,variant,selectedId,discovery.resolve("campaign"),ea,eb,Duration.ofMinutes(3),new AtomicBoolean(),lock);
+                    Object rec=Json.list(Json.at(Json.read(discovery.resolve("campaign/execution-index.json")),"/results")).stream().filter(x->selectedId.equals(Json.at(x,"/caseId"))).findFirst().orElseThrow();
+                    String semantic=domain.equals("banking")?"bank-single-effect":""+domain+"-refund-exact";
+                    String signature=Json.list(Json.at(rec,"/signatures")).stream().map(Json::str).filter(x->x.startsWith("invariant|"+semantic+"-")).sorted().findFirst().orElseThrow(()->new IllegalStateException("No observed invariant signature for reduction"));
+                    Object reduced=CausalReducer.minimize(suite,selectedId,signature,jar,hash,out.resolve("reduction"),(evidence,remaining)->{
+                        ControlServer x=new ControlServer(driver(domain,"CLEAN",pg,kafka,incident,evidence.resolve("baseline"),false),evidence.resolve("baseline/raw"));
+                        try{ControlServer y=new ControlServer(driver(domain,variant,pg,kafka,incident,evidence.resolve("candidate"),false),evidence.resolve("candidate/raw"));return new CausalReducer.Environments(x.environment("baseline"),y.environment("candidate"),()->{try{x.close();}finally{y.close();}});}catch(Exception ex){x.close();throw ex;}
+                    });
+                    if(!Boolean.TRUE.equals(Json.at(reduced,"/verifiedSignature")))accepted=false;
+                }
             }
         }finally{Json.writeNew(out.resolve("matrix-summary.json"),Json.obj("schemaVersion",1,"domain",domain,"expectedComparisons",26,"recordedComparisons",results.size(),"complete",results.size()==26,"expectationsMet",accepted,"results",results));}
         if(!accepted||results.size()!=26)System.exit(3);

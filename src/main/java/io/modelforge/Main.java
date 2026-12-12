@@ -28,6 +28,12 @@ Generated cases never imply application execution.
 """);return 0;}
         var options=new TreeMap<String,String>();for(int i=1;i<args.length;i+=2){if(!args[i].startsWith("--")||i+1>=args.length||options.putIfAbsent(args[i].substring(2),args[i+1])!=null)throw Json.bad("ARGUMENTS","Expected unique --key value pairs");}
         switch(args[0]){
+            case "remember"->{
+                allowed(options,"campaign","causalqa-jar","jar-sha256","case","signature","out");RegressionCorpus.remember(Path.of(required(options,"campaign")),Path.of(required(options,"causalqa-jar")),required(options,"jar-sha256"),required(options,"case"),required(options,"signature"),Path.of(required(options,"out")));return 0;
+            }
+            case "reproduce"->{
+                allowed(options,"entry","causalqa-jar","jar-sha256","baseline","candidate","out","compatibility-lock");return RegressionCorpus.reproduce(Path.of(required(options,"entry")),Path.of(required(options,"causalqa-jar")),required(options,"jar-sha256"),options.containsKey("baseline")?Path.of(options.get("baseline")):null,options.containsKey("candidate")?Path.of(options.get("candidate")):null,Path.of(required(options,"out")),options.containsKey("compatibility-lock")?Json.read(Path.of(options.get("compatibility-lock"))):null);
+            }
             case "serve"->{
                 allowed(options,"workspace","models","port","config");var server=new WorkspaceServer(Path.of(required(options,"workspace")),Path.of(options.getOrDefault("models","models")),integer(options,"port",18781),options.containsKey("config")?Json.read(Path.of(options.get("config"))):null);Runtime.getRuntime().addShutdownHook(new Thread(server::close));System.out.println("ModelForge workspace http://127.0.0.1:"+server.port());try{new java.util.concurrent.CountDownLatch(1).await();}catch(InterruptedException ex){Thread.currentThread().interrupt();server.close();}return 0;
             }
