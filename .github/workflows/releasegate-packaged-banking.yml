@@ -1,8 +1,7 @@
 name: ReleaseGate packaged banking acceptance
 on:
-  push:
-    branches: [releasegate-portable]
-    paths: ['portable/build_banking.py', 'portable/run_banking.sh', '.github/workflows/releasegate-packaged-banking.yml']
+  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -46,6 +45,12 @@ jobs:
           install -D runtime/models/banking-live.bindings.json packaged/model/models/banking-live.bindings.json
           install -D build-input/model/scripts/verify_lab.py packaged/model/scripts/verify_lab.py
           install -D runtime/causalqa.jar packaged/runtime/causalqa.jar
+          install -D runtime/modelforge.jar packaged/runtime/modelforge.jar
+          install -D runtime/compatibility/causalqa.build-receipt.json packaged/runtime/compatibility/causalqa.build-receipt.json
+          install -D runtime/LICENSE packaged/runtime/LICENSE
+          install -D runtime/docs/THIRD_PARTY_NOTICES.md packaged/runtime/docs/THIRD_PARTY_NOTICES.md
+          install -D build-input/incident/LICENSE packaged/licenses/IncidentLab-LICENSE
+          cp -a runtime/docs/licenses/. packaged/licenses/
           install -D runtime/lab/modelforge-lab.jar packaged/runtime/modelforge-lab.jar
           for svc in transfer projection; do
             name="banking-$svc-service"
@@ -67,3 +72,8 @@ jobs:
             packaged-results
             packaged-results-tampered.log
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-bank-binaries
+          path: packaged
+          if-no-files-found: error

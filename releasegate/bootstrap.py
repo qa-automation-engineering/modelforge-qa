@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from urllib.request import urlopen
 from zipfile import ZipFile
+from tarfile import open as open_tar
 
 from releasegate import doctor, LOCK_PATH
 
@@ -80,12 +81,40 @@ def install(root):
     }
 
 
+def install_kit(root, kit, sha256):
+    with kit.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != sha256:
+            raise ValueError("Runtime kit does not match the published SHA-256")
+    root.mkdir(exist_ok=False, parents=True)
+    with open_tar(kit, "r:gz") as archive:
+        for member in archive:
+            if not (member.isfile() or member.isdir()):
+                raise ValueError("Runtime kit must contain regular files and directories")
+            if member.name.startswith("/") or ".." in Path(member.name).parts:
+                raise ValueError("Runtime kit contains an unsafe path")
+        archive.extractall(root, filter="data")
+    runtime = root / "runtime"
+    check = doctor(runtime, "distributed")
+    if check["issues"]:
+        raise ValueError("; ".join(check["issues"]))
+    return {
+        "runtime": str(runtime), "modelSource": str(root / "components/modelforge"),
+        "incidentlab": str(root / "components/incidentlab"),
+        "orderflow": str(root / "components/orderflow"), "runs": str(root / "runs"),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install-dir", type=Path, required=True)
+    parser.add_argument("--kit", type=Path)
+    parser.add_argument("--kit-sha256")
     args = parser.parse_args()
+    if bool(args.kit) != bool(args.kit_sha256):
+        parser.error("--kit and --kit-sha256 must be specified together")
     root = args.install_dir.resolve()
-    configuration = install(root)
+    configuration = (install_kit(root, args.kit.resolve(), args.kit_sha256)
+                     if args.kit else install(root))
     (root / "workspace.json").write_text(json.dumps(configuration, indent=2) + "\n", encoding="utf-8")
 
 

@@ -10,7 +10,7 @@ FILES = (
     "README.md", "LICENSE", "components.lock.json", "releasegate.py", "banking.py",
     "evidence.py", "suite.py", "bootstrap.py", "workspace.py", "workspace.html",
     "orderflow/__init__.py", "orderflow/adapter.py", "orderflow/compose_lab.py",
-    "orderflow/write_model.py", "orderflow/run.py", "orderflow/performance.py",
+    "orderflow/write_model.py", "orderflow/packaged_inputs.py", "orderflow/run.py", "orderflow/performance.py",
 )
 
 

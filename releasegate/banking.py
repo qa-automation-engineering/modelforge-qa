@@ -119,17 +119,40 @@ def run_banking(runtime, model_source, incidentlab, run):
         prerequisite = doctor(runtime, "distributed")
         if prerequisite["issues"]:
             raise ValueError("; ".join(prerequisite["issues"]))
-        check_revision(model_source, lock["modelforge"]["commit"])
-        check_revision(incidentlab, lock["incidentlab"]["commit"])
-        check_revision(runtime / "causalqa", lock["causalqa"]["commit"])
+        packaged = runtime / "bank" / "receipt.json"
+        if packaged.is_file():
+            from hashlib import file_digest
+            receipt = json.loads(packaged.read_text(encoding="utf-8"))
+            expected_commits = {
+                "modelForgeCommit": lock["modelforge"]["commit"],
+                "incidentLabCommit": lock["incidentlab"]["commit"],
+                "causalQACommit": lock["causalqa"]["commit"],
+            }
+            if any(receipt.get(key) != sha for key, sha in expected_commits.items()):
+                raise ValueError("Packaged banking source receipts do not match the version lock")
+            extension = packaged.with_name("extension.jar")
+            with extension.open("rb") as binary:
+                if file_digest(binary, "sha256").hexdigest() != receipt["extensionSha256"]:
+                    raise ValueError("Packaged banking launcher digest mismatch")
+        else:
+            check_revision(model_source, lock["modelforge"]["commit"])
+            check_revision(incidentlab, lock["incidentlab"]["commit"])
+            check_revision(runtime / "causalqa", lock["causalqa"]["commit"])
         model_jar = runtime / lock["modelforge"]["file"]
         copied_jar = model_source / "target/modelforge.jar"
         if not copied_jar.is_file() or copied_jar.read_bytes() != model_jar.read_bytes():
             raise ValueError("The ModelForge source verifier requires the pinned JAR in target/")
         jar = runtime / lock["causalqa"]["file"]
         evidence = run / "evidence"
+        lab_jar = runtime / lock["bankingLab"]["file"]
+        if packaged.is_file():
+            import os
+            runner = ["-cp", os.pathsep.join(map(str, (extension, lab_jar))),
+                      "io.modelforge.lab.PackagedBankingMain", "--receipt", str(packaged)]
+        else:
+            runner = ["-jar", str(lab_jar)]
         if launch([
-            "java", "-Xmx768m", "-jar", str(runtime / lock["bankingLab"]["file"]),
+            "java", "-Xmx768m", *runner,
             "--root", str(model_source), "--out", str(evidence), "--causalqa", str(jar),
             "--incident", str(incidentlab), "--domain", "banking",
         ], run / "campaign.log", 2700):

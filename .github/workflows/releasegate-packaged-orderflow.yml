@@ -1,8 +1,7 @@
 name: ReleaseGate packaged OrderFlow and LoadTrace acceptance
 on:
-  push:
-    branches: [releasegate-portable]
-    paths: ['portable/build_orderflow.py', 'releasegate/orderflow/**', '.github/workflows/releasegate-packaged-orderflow.yml']
+  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -51,3 +50,9 @@ jobs:
             orderflow-results
             loadtrace-results
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-orderflow-binaries
+          path: packaged
+          if-no-files-found: error
+          compression-level: 0

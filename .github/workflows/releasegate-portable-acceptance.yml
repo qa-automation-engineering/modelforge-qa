@@ -1,0 +1,65 @@
+name: ReleaseGate self-contained installation acceptance
+on:
+  push:
+    branches: [releasegate-portable]
+    paths: ['.github/workflows/releasegate-portable-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bank:
+    uses: ./.github/workflows/releasegate-packaged-banking.yml
+  orderflow:
+    uses: ./.github/workflows/releasegate-packaged-orderflow.yml
+  installed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    needs: [bank, orderflow]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: releasegate-bank-binaries
+          path: build-stage/banking
+      - uses: actions/download-artifact@v4
+        with:
+          name: releasegate-orderflow-binaries
+          path: build-stage/orderflow
+      - name: Assemble and verify the runtime kit
+        run: |
+          python portable/assemble_kit.py --banking build-stage/banking \
+            --orderflow build-stage/orderflow --output deliver
+          (cd deliver && sha256sum --check SHA256SUMS)
+          sha=$(cut -d ' ' -f1 deliver/SHA256SUMS)
+          python releasegate/package_release.py --out client
+          cp client/ReleaseGate.zip deliver/
+          (cd deliver && sha256sum ReleaseGate.zip ReleaseGate-runtime-linux-amd64.tar.gz > SHA256SUMS)
+          unzip -q deliver/ReleaseGate.zip -d clean
+          python clean/ReleaseGate/bootstrap.py --install-dir install \
+            --kit deliver/ReleaseGate-runtime-linux-amd64.tar.gz --kit-sha256 "$sha"
+          test -z "$(find install -name .git -print -quit)"
+      - name: Verify all profiles from the kit without component repositories
+        run: |
+          python clean/ReleaseGate/releasegate.py run --install-dir install --profile all --out results
+          python clean/ReleaseGate/releasegate.py verify --bundle results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: releasegate-portable-acceptance-evidence
+          path: results
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releasegate-portable-runtime
+          path: deliver
+          if-no-files-found: error
+          compression-level: 0
