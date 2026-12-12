@@ -1,0 +1,49 @@
+name: ReleaseGate final installed acceptance
+on:
+  push:
+    branches: [releasegate-integration]
+    paths: ['.github/workflows/releasegate-final.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require immutable clean-package workflow evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/48979351667 > package-run.json
+          python -c "import json; d=json.load(open('package-run.json')); assert d['head_sha']=='4e5c6e83aa3f720ab786976b0e73a2fa6df6bfac' and d['conclusion']=='success'"
+      - uses: actions/download-artifact@v4
+        with:
+          name: releasegate-verified-distribution
+          run-id: 48979351667
+          github-token: ${{ github.token }}
+          path: delivered
+      - name: Run all profiles from the clean distribution
+        run: |
+          (cd delivered/package && sha256sum --check SHA256SUMS)
+          unzip -q delivered/package/ReleaseGate.zip -d final
+          python final/ReleaseGate/bootstrap.py --install-dir final/install
+          python final/ReleaseGate/releasegate.py run --install-dir final/install --profile all --out final/results
+          python final/ReleaseGate/releasegate.py verify --bundle final/results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: releasegate-final-acceptance
+          path: |
+            delivered/package
+            package-run.json
+            final/results
+          if-no-files-found: warn
