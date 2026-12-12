@@ -15,6 +15,7 @@ from evidence import seal
 from releasegate import doctor, LOCK_PATH
 from .adapter import serve
 from .compose_lab import Stack, unpack_source
+from .packaged_inputs import copy_fixture, load_images, verified_source
 
 
 # Keep the arrival rate within the initial VU pool even when the
@@ -131,7 +132,9 @@ def run_performance(runtime, source, out):
         if issues:
             raise ValueError("; ".join(issues))
         revision = components["orderflow"]["commit"]
-        check_revision(source, revision)
+        packaged = verified_source(source, revision)
+        if not packaged:
+            check_revision(source, revision)
         image = components["loadtrace"]["image"]
         workload = {
             "openapi": "3.1.0", "info": {"title": "OrderFlow list", "version": "1.0"},
@@ -140,9 +143,14 @@ def run_performance(runtime, source, out):
         write_json(out / "workload.json", workload)
         with tempfile.TemporaryDirectory(prefix="releasegate-orderflow-perf-") as directory:
             root = Path(directory)
-            unpack_source(source, root, False)
-            backend_image = "releasegate-orderflow:performance-" + result["runId"]
-            Stack(root, out / "orderflow", backend_image, False).build()
+            if packaged:
+                copy_fixture(source, root)
+                loaded = load_images(source)
+                backend_image, image = loaded["clean"], loaded["loadtrace"]
+            else:
+                unpack_source(source, root, False)
+                backend_image = "releasegate-orderflow:performance-" + result["runId"]
+                Stack(root, out / "orderflow", backend_image, False).build()
             for index in range(2):
                 observations = {}
                 for label in ("baseline", "candidate"):

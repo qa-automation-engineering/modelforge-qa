@@ -2,7 +2,7 @@ name: ReleaseGate packaged banking acceptance
 on:
   push:
     branches: [releasegate-portable]
-    paths: ['portable/**', '.github/workflows/releasegate-packaged-banking.yml']
+    paths: ['portable/build_banking.py', 'portable/run_banking.sh', '.github/workflows/releasegate-packaged-banking.yml']
 permissions:
   contents: read
 jobs:

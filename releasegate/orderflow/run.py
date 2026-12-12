@@ -13,6 +13,7 @@ from releasegate import doctor, LOCK_PATH
 from .adapter import serve
 from .compose_lab import Stack, unpack_source
 from .write_model import build
+from .packaged_inputs import copy_fixture, load_images, verified_source
 
 
 def verify_facts(facts):
@@ -37,7 +38,9 @@ def run_orderflow(runtime, source, out, repetitions):
         issues = doctor(runtime, "distributed")["issues"]
         if issues:
             raise ValueError("; ".join(issues))
-        check_revision(source, components["orderflow"]["commit"])
+        packaged = verified_source(source, components["orderflow"]["commit"])
+        if not packaged:
+            check_revision(source, components["orderflow"]["commit"])
         model, bindings = build()
         write_json(out / "model.json", model)
         write_json(out / "bindings.json", bindings)
@@ -55,11 +58,19 @@ def run_orderflow(runtime, source, out, repetitions):
                        if item["path"][-1]["operation"] == "CANCEL")
         with tempfile.TemporaryDirectory(prefix="releasegate-orderflow-") as directory:
             roots = [Path(directory) / variant for variant in ("clean", "defect")]
-            images = [f"releasegate-orderflow:{variant}-{result['runId']}" for variant in ("clean", "defect")]
+            if packaged:
+                loaded = load_images(source)
+                images = [loaded["clean"], loaded["defect"]]
+            else:
+                images = [f"releasegate-orderflow:{variant}-{result['runId']}"
+                          for variant in ("clean", "defect")]
             for index, variant in enumerate(("clean", "defect")):
                 roots[index].mkdir()
-                unpack_source(source, roots[index], index == 1)
-                Stack(roots[index], out / variant, images[index], index == 1).build()
+                if packaged:
+                    copy_fixture(source, roots[index])
+                else:
+                    unpack_source(source, roots[index], index == 1)
+                    Stack(roots[index], out / variant, images[index], index == 1).build()
             for repeat in range(repetitions):
                 for candidate in ("clean", "defect"):
                     trial = out / f"{repeat + 1}-{candidate}"

@@ -1,0 +1,53 @@
+name: ReleaseGate packaged OrderFlow and LoadTrace acceptance
+on:
+  push:
+    branches: [releasegate-portable]
+    paths: ['portable/build_orderflow.py', 'releasegate/orderflow/**', '.github/workflows/releasegate-packaged-orderflow.yml']
+permissions:
+  contents: read
+jobs:
+  packaged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: qa-automation-engineering/OrderFlow-API-Quality-Platform
+          ref: 0a6aadf72c0a0473d7bbb0a157579594dc70b7d3
+          path: build-input/orderflow
+          persist-credentials: false
+      - name: Build packaged images
+        run: PYTHONPATH=releasegate python portable/build_orderflow.py --source build-input/orderflow --out packaged
+      - name: Fetch the pinned ModelForge and CausalQA runtime
+        run: |
+          curl -fsSL --retry 3 --max-time 180 \
+            https://github.com/qa-automation-engineering/modelforge-qa/releases/download/v1.0.0/ModelForge-FULL.zip -o runtime.zip
+          echo '8bfb23cae2636a59df2da9404b17be4ce26176bdfa935ae791a08e7fc4bec790  runtime.zip' | sha256sum -c
+          unzip -q runtime.zip -d runtime
+      - name: Accept the packaged OrderFlow and LoadTrace profiles
+        run: |
+          install_root=$(mktemp -d)
+          cp -a packaged/. "$install_root"
+          test ! -d "$install_root/.git"
+          python releasegate/releasegate.py orderflow-acceptance --runtime runtime --source "$install_root" --out orderflow-results
+          python releasegate/releasegate.py performance-acceptance --runtime runtime --source "$install_root" --out loadtrace-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: releasegate-packaged-orderflow-controls
+          path: |
+            packaged/releasegate-orderflow.json
+            packaged/*.build.log
+            orderflow-results
+            loadtrace-results
+          if-no-files-found: warn
