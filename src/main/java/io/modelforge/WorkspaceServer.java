@@ -35,8 +35,9 @@ public final class WorkspaceServer implements AutoCloseable {
     private void handle(HttpExchange exchange)throws IOException{
         try{
             String host=exchange.getRequestHeaders().getFirst("Host"),origin=exchange.getRequestHeaders().getFirst("Origin"),site=exchange.getRequestHeaders().getFirst("Sec-Fetch-Site");String expected="127.0.0.1:"+port();
-            if(!expected.equals(host)||origin!=null&&!origin.equals("http://"+expected)||site!=null&&!Set.of("same-origin","none").contains(site)){reply(exchange,403,Json.obj("code","ORIGIN_REJECTED"));return;}
             String path=exchange.getRequestURI().getPath(),method=exchange.getRequestMethod();
+            boolean navigation=method.equals("GET")&&path.equals("/")&&"navigate".equals(exchange.getRequestHeaders().getFirst("Sec-Fetch-Mode"))&&"document".equals(exchange.getRequestHeaders().getFirst("Sec-Fetch-Dest"));
+            if(!expected.equals(host)||origin!=null&&!origin.equals("http://"+expected)||site!=null&&!Set.of("same-origin","none").contains(site)&&!navigation){reply(exchange,403,Json.obj("code","ORIGIN_REJECTED"));return;}
             if(method.equals("GET")&&path.equals("/")){String page=resource("/ui/workspace.html");bytes(exchange,200,"text/html; charset=utf-8",page.getBytes(StandardCharsets.UTF_8));return;}
             if(method.equals("GET")&&path.equals("/workspace.js")){bytes(exchange,200,"application/javascript",resource("/ui/workspace.js").getBytes(StandardCharsets.UTF_8));return;}
             if(method.equals("GET")&&path.equals("/api/session")){reply(exchange,200,Json.obj("nonce",nonce,"executionConfigured",trusted!=null,"jobs",jobs.values().stream().sorted(Comparator.comparing(j->j.id)).map(Job::json).toList()));return;}

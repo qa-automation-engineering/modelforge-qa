@@ -38,6 +38,15 @@ CLI example: `java -jar modelforge.jar generate --model models/orders.json --bin
   full=out/'FULL';shutil.copytree(lite,full);copy(ROOT/'target/causalqa.jar',full/'causalqa.jar');copy(ROOT/'target/causalqa.build-receipt.json',full/'compatibility/causalqa.build-receipt.json');copy(ROOT/'lab/target/modelforge-lab-1.0.0.jar',full/'lab/modelforge-lab.jar');copy(ROOT/'docker-transport/pom.xml',full/'build-recipes/docker-transport/pom.xml');
   for name in ['prepare_causalqa.py','integrate_workspace.py']:copy(ROOT/'scripts'/name,full/'build-recipes'/name)
   for name in ['security-audit.json','license-inventory.json']:copy(ROOT/'target'/name,full/'verification'/name)
+  (full/'start-suite.sh').write_text("""#!/bin/sh
+set -eu
+cd -- "$(dirname -- "$0")"
+java -Xmx512m -jar causalqa.jar serve --store causalqa-evidence --port 18780 &
+causal_pid=$!
+trap 'kill "$causal_pid" 2>/dev/null || true' EXIT INT TERM
+java -Xmx512m -jar modelforge.jar serve --workspace data --models models --port 18781
+""");(full/'start-suite.sh').chmod(0o755)
+  (full/'Start-Suite.ps1').write_text("$ErrorActionPreference = 'Stop'\nPush-Location $PSScriptRoot\n$causalProcess = Start-Process java -ArgumentList ('-Xmx512m -jar \"{0}\" serve --store \"{1}\" --port 18780' -f (Join-Path $PSScriptRoot 'causalqa.jar'), (Join-Path $PSScriptRoot 'causalqa-evidence')) -PassThru\ntry { & java -Xmx512m -jar modelforge.jar serve --workspace data --models models --port 18781 } finally { if (-not $causalProcess.HasExited) { Stop-Process -Id $causalProcess.Id }; Pop-Location }\n")
   manifest.update(kind='FULL',causalqaJarSha256=sha(full/'causalqa.jar'),dependencyOverlay=True);(full/'distribution.json').write_text(json.dumps(manifest,indent=2));zip_tree(full,out/'ModelForge-FULL.zip')
  source=subprocess.check_output(['git','archive','--format=zip','HEAD'],cwd=ROOT);(out/'ModelForge-source.zip').write_bytes(source);files=sorted(out.glob('*.zip'));(out/'SHA256SUMS').write_text(''.join(sha(f)+'  '+f.name+'\n' for f in files));print(json.dumps(dict(status='PACKAGE_PREPARED_AND_LITE_VERIFIED',files=[f.name for f in files],sourceCommit=manifest['sourceCommit'])))
 if __name__=='__main__':main()
