@@ -27,6 +27,7 @@
       <option value="incidentlab">IncidentLab · banking reliability</option>
       <option value="orderflow">OrderFlow · business regression</option>
       <option value="loadtrace">LoadTrace · performance budget</option>
+      <option value="all">All profiles</option>
     </select>
     <button type="submit">Run</button>
   </form>
@@ -42,7 +43,7 @@
   const form = document.querySelector('#run');
   const statusText = document.querySelector('#status');
   const historyList = document.querySelector('#history');
-  const names = {incidentlab: 'IncidentLab', orderflow: 'OrderFlow', loadtrace: 'LoadTrace'};
+  const names = {incidentlab: 'IncidentLab', orderflow: 'OrderFlow', loadtrace: 'LoadTrace', all: 'All profiles'};
   function item(tag, value) {
     const node = document.createElement(tag);
     node.textContent = value;
@@ -53,7 +54,8 @@
       const response = await fetch('/api/jobs');
       if (!response.ok) throw Error('Run history is unavailable.');
       const jobs = await response.json();
-      form.querySelector('button').disabled = jobs.some(job => job.status === 'RUNNING');
+      const busy = jobs.some(job => job.status === 'RUNNING');
+      form.querySelector('button').disabled = busy;
       historyList.replaceChildren();
       for (const job of jobs) {
         const row = item('li', '');
@@ -62,7 +64,10 @@
         if (job.runId) {
           const report = item('a', 'Open report');
           report.href = '/runs/' + encodeURIComponent(job.jobId) + '/index.html';
-          row.append(report);
+          const again = item('button', 'Run again');
+          again.disabled = busy;
+          again.addEventListener('click', () => start({replayOf: job.jobId}));
+          row.append(report, again);
         }
         if (job.message) row.append(item('p', job.message));
         historyList.append(row);
@@ -71,14 +76,13 @@
       statusText.textContent = error.message;
     }
   }
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
+  async function start(payload) {
     form.querySelector('button').disabled = true;
     try {
       const response = await fetch('/api/jobs', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-ReleaseGate-Token': token},
-        body: JSON.stringify({profile: document.querySelector('#profile').value})
+        body: JSON.stringify(payload)
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.message || 'The run could not start.');
@@ -87,6 +91,10 @@
       statusText.textContent = error.message;
     }
     await refresh();
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    start({profile: document.querySelector('#profile').value});
   });
   refresh();
   setInterval(refresh, 1500);

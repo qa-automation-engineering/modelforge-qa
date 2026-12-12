@@ -23,6 +23,16 @@ Open the loopback address printed by the command. Select a profile and open its 
 history. All evidence is kept in the installation's runs directory. To rerun, use the same profile
 again. ReleaseGate allocates fresh owned resources and keeps a separate record.
 
+## CLI
+
+```sh
+python3 releasegate.py run --install-dir ./local --profile all --out ./acceptance
+python3 releasegate.py verify --bundle ./acceptance
+```
+
+Use a new output directory for each run. The same command accepts individual profiles
+`incidentlab`, `orderflow` and `loadtrace`. The aggregate report links to the original profile reports.
+
 ## Verification views
 
 - IncidentLab runs 26 comparisons, including clean controls and known defects. It independently

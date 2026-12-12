@@ -17,8 +17,10 @@ from .adapter import serve
 from .compose_lab import Stack, unpack_source
 
 
-DURATION = 15
-RATE = 10
+# Keep the arrival rate within the initial VU pool even when the
+# known delay is active. Dropped iterations still invalidate the sample.
+DURATION = 20
+RATE = 5
 SEED = 42
 MAX_P99_MS = 650
 CONTROL_DELAY_SECONDS = 1.2
@@ -106,7 +108,10 @@ def measure(request, scenario, revision, out):
     )
     sample = record["overall"]
     if sample["count"] < 65 or sample["dropped"] != 0 or sample["error_percent"] != 0:
-        raise ValueError("LoadTrace did not produce enough comparable successful samples")
+        raise ValueError(
+            f"Workload coverage insufficient: samples={sample['count']}, "
+            f"dropped={sample['dropped']}, errorPercent={sample['error_percent']}"
+        )
     return {"id": run_id, "p95": sample["p95"], "p99": sample["p99"],
             "samples": sample["count"], "errors": sample["error_percent"],
             "sla": record["sla"]}

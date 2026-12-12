@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 FILES = (
     "README.md", "LICENSE", "components.lock.json", "releasegate.py", "banking.py",
-    "evidence.py", "bootstrap.py", "workspace.py", "workspace.html",
+    "evidence.py", "suite.py", "bootstrap.py", "workspace.py", "workspace.html",
     "orderflow/__init__.py", "orderflow/adapter.py", "orderflow/compose_lab.py",
     "orderflow/write_model.py", "orderflow/run.py", "orderflow/performance.py",
 )

@@ -105,6 +105,10 @@ def main():
     serve.add_argument("--port", type=int, default=18782)
     verify = commands.add_parser("verify", help="Check a retained evidence bundle")
     verify.add_argument("--bundle", type=Path, required=True)
+    run = commands.add_parser("run", help="Run an acceptance profile in a prepared installation")
+    run.add_argument("--install-dir", type=Path, required=True)
+    run.add_argument("--profile", choices=["incidentlab", "orderflow", "loadtrace", "all"], required=True)
+    run.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "banking-acceptance":
         from banking import run_banking
@@ -140,6 +144,22 @@ def main():
             print(json.dumps({"integrity": "INVALID", "message": str(error)}))
             return 4
         return 0
+    if args.command == "run":
+        layout = json.loads((args.install_dir / "workspace.json").read_text(encoding="utf-8"))
+        runtime, output = Path(layout["runtime"]).resolve(), args.out.resolve()
+        if args.profile == "all":
+            from suite import run_suite
+            return run_suite(layout, output)
+        if args.profile == "incidentlab":
+            from banking import run_banking
+            return run_banking(runtime, Path(layout["modelSource"]).resolve(),
+                               Path(layout["incidentlab"]).resolve(), output)
+        source = Path(layout["orderflow"]).resolve()
+        if args.profile == "orderflow":
+            from orderflow.run import run_orderflow
+            return run_orderflow(runtime, source, output, 3)
+        from orderflow.performance import run_performance
+        return run_performance(runtime, source, output)
     result = doctor(args.runtime.resolve(), args.mode)
     print(json.dumps(result, indent=2))
     return 4 if result["issues"] else 0
