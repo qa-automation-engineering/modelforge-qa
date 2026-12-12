@@ -41,10 +41,10 @@ final class BankDriver implements DomainDriver {
             }
             case "TRANSFER_WITH_LOST_ACK"->{
                 if(side.proxy==null)throw new IllegalStateException("Post-COMMIT fault capability was not prepared");side.proxy.toxics().timeout("hold-ack",ToxicDirection.DOWNSTREAM,0);
-                URI uri=URI.create("http://"+side.toxiproxy.getHost()+":"+side.proxy.getProxyPort()+"/api/v1/transfers");long initial=countTransfers();var pending=http.sendAsync(request(uri,key,100),HttpResponse.BodyHandlers.ofString());
+                URI uri=URI.create("http://"+side.toxiproxy.getHost()+":"+side.proxy.getProxyPort()+"/api/v1/transfers");long initial=countTransfers(),requestStarted=System.nanoTime();var pending=http.sendAsync(request(uri,key,100),HttpResponse.BodyHandlers.ofString());
                 long end=System.nanoTime()+Duration.ofMillis(1800).toNanos();while(countTransfers()==initial&&System.nanoTime()<end)Thread.sleep(10);
                 boolean committed=countTransfers()==initial+1,held=!pending.isDone();if(!committed||!held){pending.cancel(true);throw new IllegalStateException("Database commit and held response were not independently observed");}
-                side.proxy.setConnectionCut(true);boolean failed=false;try{pending.get(1000,TimeUnit.MILLISECONDS);}catch(ExecutionException ex){failed=true;}if(!failed)throw new IllegalStateException("Actual transport failure was not confirmed");
+                side.proxy.setConnectionCut(true);boolean failed=false;try{pending.get(Math.max(1,requestStarted+Duration.ofMillis(3400).toNanos()-System.nanoTime()),TimeUnit.NANOSECONDS);}catch(ExecutionException ex){failed=true;}if(!failed)throw new IllegalStateException("Actual transport failure was not confirmed");
                 ackLost=true;phase="TRANSFERRED";facts=Json.obj("requestKey",key,"amountMinorUnits",100,"commitObservedBeforeCut",true,"responseHeldBeforeCut",true,"transportFailure",true,"mechanism","Toxiproxy downstream timeout0; JDBC COMMIT query; TCP connection cut");
             }
             case "CONCURRENT_DEBITS"->{

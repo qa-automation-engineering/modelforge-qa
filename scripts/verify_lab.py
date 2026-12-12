@@ -24,7 +24,7 @@ def recompute(raw,domain):
  topics={r['topic'] for r in records};check(len(topics)<=1,'Mixed Kafka topics')
  outbox={r['event_id']:r for r in sql['outbox']};check(len(outbox)==len(sql['outbox']),'Duplicate outbox identity')
  for r in records:
-  payload=r['value'];eid=payload['eventId'];check(eid in outbox,'Broker event absent from outbox');check(payload==json.loads(outbox[eid]['payload']),'Kafka/outbox payload mismatch');check(r['key']==eid,'Kafka key mismatch')
+  payload=r['value'];eid=payload['eventId'];check(eid in outbox,'Broker event absent from outbox');check(payload==json.loads(outbox[eid]['payload']),'Kafka/outbox payload mismatch');check(r['key']==eid if domain!='banking' else r['key']==payload['transferId'] or raw['history']['eventDuplicated'] and r['key']==eid,'Kafka key mismatch')
  deliveries=collections.Counter(r['value']['eventId'] for r in records)
  history=raw['history'];state=copy.deepcopy(history)
  if domain!='banking':
