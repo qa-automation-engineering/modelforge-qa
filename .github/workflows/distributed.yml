@@ -105,8 +105,15 @@ jobs:
       - name: Review dependency metadata and licenses
         run: |
           python scripts/audit_dependencies.py
-          python scripts/licenses.py --out target/license-inventory.json lab/target/modelforge-lab-1.0.0.jar target/causalqa.jar
+          python scripts/licenses.py --resolve-missing-parents --out target/license-inventory.json lab/target/modelforge-lab-1.0.0.jar target/causalqa.jar
           python -c "import json; d=json.load(open('target/license-inventory.json')); assert d['unresolved']==0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-review-${{ matrix.domain }}
+          path: |
+            target/license-inventory.json
+            target/security-audit.json
       - name: Assert real Unix transport coverage
         run: python -c "import xml.etree.ElementTree as E; d=E.parse('lab/target/surefire-reports/TEST-io.modelforge.lab.UnixTransportTest.xml').getroot(); assert int(d.attrib['tests'])==1 and int(d.attrib.get('skipped',0))==0"
       - name: Fresh distributed matrix and reproductions
