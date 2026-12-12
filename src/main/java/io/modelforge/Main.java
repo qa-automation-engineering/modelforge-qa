@@ -12,7 +12,10 @@ public final class Main {
     public static void main(String[] args){int code;try{code=run(args);}catch(IllegalArgumentException ex){System.err.println(Json.canonical(ex instanceof ModelProblem problem?problem.json():Json.obj("status","INVALID_INPUT","code",ex.getMessage().contains(":")?ex.getMessage().substring(0,ex.getMessage().indexOf(":")):"INVALID_INPUT","pointer","","severity","ERROR","detail",ex.getMessage())));code=64;}catch(IOException ex){System.err.println(Json.canonical(Json.obj("status","INFRA_ERROR","detail",ex.getMessage())));code=4;}if(code!=0)System.exit(code);}
     public static int run(String[] args)throws IOException {
         if(args.length==0||args[0].equals("--help")){System.out.println("""
-ModelForge QA
+ModelForge QA 1.0.0
+version
+remember --campaign DIRECTORY --case ID --signature SIGNATURE --causalqa-jar file --jar-sha256 HASH --out NEW_DIRECTORY
+reproduce --entry regression/entry.json --causalqa-jar file --jar-sha256 HASH --out NEW_DIRECTORY [--baseline file --candidate file]
 serve --workspace DIRECTORY [--models DIRECTORY --port 18781 --config trusted.json]
 validate --model file [--bindings file]
 explain --model file --goal id
@@ -28,6 +31,7 @@ Generated cases never imply application execution.
 """);return 0;}
         var options=new TreeMap<String,String>();for(int i=1;i<args.length;i+=2){if(!args[i].startsWith("--")||i+1>=args.length||options.putIfAbsent(args[i].substring(2),args[i+1])!=null)throw Json.bad("ARGUMENTS","Expected unique --key value pairs");}
         switch(args[0]){
+            case "version"->{allowed(options);System.out.println(Json.canonical(Json.obj("product","ModelForge QA","version","1.0.0","generatorVersion","1.0.0","adapterVersion","1.0.0","rngVersion","mf-rng-v1")));return 0;}
             case "remember"->{
                 allowed(options,"campaign","causalqa-jar","jar-sha256","case","signature","out");RegressionCorpus.remember(Path.of(required(options,"campaign")),Path.of(required(options,"causalqa-jar")),required(options,"jar-sha256"),required(options,"case"),required(options,"signature"),Path.of(required(options,"out")));return 0;
             }

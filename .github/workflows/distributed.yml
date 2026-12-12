@@ -27,6 +27,21 @@ jobs:
           ref: 12d10bab20a72ed58a31c5393ca6290a3f688308
           path: target/causalqa
       - run: python scripts/prepare_causalqa.py --source target/causalqa --out target/causalqa-integration --jar target/causalqa.jar --workspace-extension
+      - run: python scripts/build.py
+      - name: Pinned compiler and workflow controls
+        run: |
+          target_hash=$(sha256sum target/causalqa.jar | cut -d' ' -f1)
+          java -Xmx512m -cp target/classes:target/test-classes io.modelforge.TargetConformance . target/causalqa.jar "$target_hash" target/conformance
+          python scripts/workflow_fixture_checks.py --out target/workflow-controls --causalqa-jar target/causalqa.jar --jar-sha256 "$target_hash"
+          python scripts/integration_checks.py --out target/corpus-controls --jar target/causalqa.jar
+      - name: Review React runtime dependencies
+        working-directory: target/causalqa-integration/web-ui
+        run: npm audit --omit=dev --json > ../../npm-audit.json
+      - run: pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/suite_browser_checks.py --jar target/causalqa.jar --out target/suite-browser-checks
+      - run: python scripts/package.py --out target/lite-package
+      - run: java -Xmx512m -cp target/classes:target/test-classes io.modelforge.Benchmark . target/benchmark.json
       - uses: actions/upload-artifact@v4
         with:
           name: pinned-integration-target
@@ -34,6 +49,18 @@ jobs:
             target/causalqa.jar
             target/causalqa.build-receipt.json
             target/causalqa-integration/workspace-extension.json
+            target/npm-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: target-and-workspace-controls
+          path: |
+            target/conformance
+            target/workflow-controls
+            target/corpus-controls
+            target/suite-browser-checks
+            target/lite-package
+            target/benchmark.json
   distributed:
     needs: target
     runs-on: ubuntu-latest
@@ -75,10 +102,25 @@ jobs:
       - run: mvn -B -f target/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
       - run: mvn -B -f docker-transport/pom.xml -DskipTests install
       - run: mvn -B -f lab/pom.xml package
+      - name: Review dependency metadata and licenses
+        run: |
+          python scripts/audit_dependencies.py
+          python scripts/licenses.py --out target/license-inventory.json lab/target/modelforge-lab-1.0.0.jar target/causalqa.jar
+          python -c "import json; d=json.load(open('target/license-inventory.json')); assert d['unresolved']==0"
+      - name: Assert real Unix transport coverage
+        run: python -c "import xml.etree.ElementTree as E; d=E.parse('lab/target/surefire-reports/TEST-io.modelforge.lab.UnixTransportTest.xml').getroot(); assert int(d.attrib['tests'])==1 and int(d.attrib.get('skipped',0))==0"
       - name: Fresh distributed matrix and reproductions
-        run: java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/distributed-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }}
+        run: java -Xmx768m -jar lab/target/modelforge-lab-1.0.0.jar --root . --out target/distributed-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }}
       - name: Independently recompute raw facts and target decisions
         run: python scripts/verify_lab.py target/distributed-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 ${{ env.CAUSALQA_SHA256 }}
+      - name: Verify clean FULL distribution
+        if: matrix.domain == 'orders'
+        run: python scripts/package.py --out target/release-package --full
+      - uses: actions/upload-artifact@v4
+        if: matrix.domain == 'orders' && success()
+        with:
+          name: release-package
+          path: target/release-package
       - uses: actions/upload-artifact@v4
         if: always()
         with:

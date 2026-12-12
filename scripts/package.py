@@ -35,6 +35,8 @@ CLI example: `java -jar modelforge.jar generate --model models/orders.json --bin
    r=subprocess.run(['java','-Xmx512m','-jar','modelforge.jar']+command,cwd=clean,env=env,capture_output=True,text=True,timeout=120);assert r.returncode==0,(command,r.stderr);results.append({'command':command,'exit':r.returncode})
   assert (clean/'report.html').is_file();(out/'clean-install.json').write_text(json.dumps(dict(status='VERIFIED',scope='Extracted LOCAL-LITE without build tools or proxy configuration',commands=results),indent=2))
  if args.full:
+  audit=json.loads((ROOT/'target/security-audit.json').read_text());licenses=json.loads((ROOT/'target/license-inventory.json').read_text());assert audit['status']=='PASS' and licenses['unresolved']==0,'FULL package requires completed dependency/license review'
+  for item in audit['artifacts']:assert sha(ROOT/item['file'])==item['sha256'],'Audited artifact changed'
   full=out/'FULL';shutil.copytree(lite,full);copy(ROOT/'target/causalqa.jar',full/'causalqa.jar');copy(ROOT/'target/causalqa.build-receipt.json',full/'compatibility/causalqa.build-receipt.json');copy(ROOT/'lab/target/modelforge-lab-1.0.0.jar',full/'lab/modelforge-lab.jar');copy(ROOT/'docker-transport/pom.xml',full/'build-recipes/docker-transport/pom.xml');
   for name in ['prepare_causalqa.py','integrate_workspace.py']:copy(ROOT/'scripts'/name,full/'build-recipes'/name)
   for name in ['security-audit.json','license-inventory.json']:copy(ROOT/'target'/name,full/'verification'/name)

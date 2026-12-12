@@ -43,7 +43,7 @@ jobs:
       - run: mvn -B -f docker-transport/pom.xml -DskipTests install
       - run: mvn -B -f lab/pom.xml package
       - name: First fresh clean comparison
-        run: set +e; java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/smoke-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }} --limit 1; code=$?; test "$code" -eq 3
+        run: set +e; java -Xmx768m -jar lab/target/modelforge-lab-1.0.0.jar --root . --out target/smoke-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }} --limit 1; code=$?; test "$code" -eq 3
       - name: Independently recompute raw facts and target decisions
         run: python scripts/verify_lab.py target/smoke-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 a2f4e23b910c3581e89377081b506455b95ad9487445611243d2a943ed4bd030 --allow-partial
       - uses: actions/upload-artifact@v4

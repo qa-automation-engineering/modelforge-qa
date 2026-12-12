@@ -29,5 +29,5 @@ subprocess.run([java,'-Xmx512m','-cp',classpath,'io.modelforge.AdversarialVerifi
 subprocess.run([java,'-Xmx512m','-cp',classpath,'io.modelforge.CliVerification',str(root)],check=True,cwd=root)
 subprocess.run([java,'-Xmx512m','-cp',classpath,'io.modelforge.StrategyVerification',str(root)],check=True,cwd=root)
 subprocess.run([java,'-Xmx512m','-cp',classpath,'io.modelforge.ResourceVerification',str(root)],check=True,cwd=root)
-subprocess.run([java,'--module','jdk.jartool/sun.tools.jar.Main','--create','--file',str(root/'target/modelforge.jar'),'--main-class','io.modelforge.Main','-C',str(classes),'.'],check=True,cwd=root)
+subprocess.run([java,'--module','jdk.jartool/sun.tools.jar.Main','--create','--date=2026-12-11T00:00:00Z','--file',str(root/'target/modelforge.jar'),'--main-class','io.modelforge.Main','-C',str(classes),'.'],check=True,cwd=root)
 print('BUILD_AND_REFERENCE_CHECKS_PASS',root/'target/modelforge.jar')

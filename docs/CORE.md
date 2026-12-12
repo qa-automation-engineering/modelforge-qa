@@ -4,7 +4,7 @@ The executable core requires Java 21 and has no third-party runtime dependencies
 
 ## Identities and determinism
 
-Domain Model schema is version 1. Generator/adapter version is currently 0.2.0. RNG is mf-rng-v1 (SplitMix64 with bounded unbiased integer draws). Canonical JSON uses sorted object keys, preserved array order, exact decimal numbers, normalized numeric trailing zeros and strict UTF-8. Duplicate keys, unpaired surrogates and numbers outside the declared budgets fail closed. JSON numbers are never converted through JavaScript Number.
+Domain Model schema is version 1. Generator/adapter version is currently 1.0.0. RNG is mf-rng-v1 (SplitMix64 with bounded unbiased integer draws). Canonical JSON uses sorted object keys, preserved array order, exact decimal numbers, normalized numeric trailing zeros and strict UTF-8. Duplicate keys, unpaired surrogates and numbers outside the declared budgets fail closed. JSON numbers are never converted through JavaScript Number.
 
 Case ID is the SHA-256 of the canonical model digest and logical operation/outcome/parameter path. A case seed is the low positive int64 of the first eight SHA-256 bytes of `{rngVersion,rootSeed,caseId}`. Both seeds are stored in the mapping. Generation does not use timestamps, host paths or UUIDs in canonical artifacts. In contrast, actual run IDs are fresh and belong in execution evidence.
 

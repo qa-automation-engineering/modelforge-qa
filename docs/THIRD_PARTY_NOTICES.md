@@ -47,8 +47,8 @@ Where a component offers alternative licenses, this distribution selects EPL-2.0
 | io.causalqa:causalqa-scenario | MIT License | [Sources](https://repo.maven.apache.org/maven2/io/causalqa/causalqa-scenario/1.0.0/causalqa-scenario-1.0.0-sources.jar) |
 | io.causalqa:causalqa-server | MIT License | [Sources](https://repo.maven.apache.org/maven2/io/causalqa/causalqa-server/1.0.0/causalqa-server-1.0.0-sources.jar) |
 | io.modelforge:docker-transport-secure | Apache License, Version 2.0 | [Sources](https://repo.maven.apache.org/maven2/io/modelforge/docker-transport-secure/3.7.1-mf1/docker-transport-secure-3.7.1-mf1-sources.jar) |
-| io.modelforge:modelforge-lab | Apache License, Version 2.0 | [Sources](https://repo.maven.apache.org/maven2/io/modelforge/modelforge-lab/0.2.0-SNAPSHOT/modelforge-lab-0.2.0-SNAPSHOT-sources.jar) |
-| io.modelforge:modelforge-qa | MIT License | [Sources](https://repo.maven.apache.org/maven2/io/modelforge/modelforge-qa/0.2.0-SNAPSHOT/modelforge-qa-0.2.0-SNAPSHOT-sources.jar) |
+| io.modelforge:modelforge-lab | Apache License, Version 2.0 | [Sources](https://repo.maven.apache.org/maven2/io/modelforge/modelforge-lab/1.0.0/modelforge-lab-1.0.0-sources.jar) |
+| io.modelforge:modelforge-qa | MIT License | [Sources](https://repo.maven.apache.org/maven2/io/modelforge/modelforge-qa/1.0.0/modelforge-qa-1.0.0-sources.jar) |
 | jakarta.annotation:jakarta.annotation-api | EPL 2.0, GPL2 w/ CPE | [Sources](https://repo.maven.apache.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1-sources.jar) |
 | org.apache.commons:commons-compress | Apache-2.0 | [Sources](https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0-sources.jar) |
 | org.apache.commons:commons-lang3 | Apache-2.0 | [Sources](https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0-sources.jar) |

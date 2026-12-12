@@ -2,7 +2,7 @@
 """Recompute owned distributed observations from JDBC rows and Kafka payloads.
 This verifies recorded evidence consistency, not external authenticity.
 """
-import argparse,collections,copy,hashlib,json,pathlib,subprocess,tempfile
+import argparse,collections,copy,hashlib,json,pathlib,subprocess,tempfile,shutil,re
 
 def read(p):
  if p.is_symlink() or p.stat().st_size>4*1024*1024: raise ValueError('Unsafe evidence file')
@@ -63,6 +63,10 @@ def verify_trial(trial,domain,seen):
   check(record['gateExit']==2 and any(s.startswith('invariant|'+invariant+'-') for s in record['signatures']),'Intended semantic failure signature missing')
  check(record['caseId']==case==result['caseId'],'Case substituted')
  bundle=trial/'campaign'/case/'causalqa-evidence'/record['bundleId']
+ verify_native_sides(trial,domain,seen,path,bundle)
+ return record
+
+def verify_native_sides(trial,domain,seen,path,bundle):
  for side in ['baseline','candidate']:
   run=read(bundle/(side+'.json'));check(run['runId'] not in seen,'Reused run');seen.add(run['runId'])
   provenance=read(trial/side/'raw/subject-provenance.json');check(provenance['ownerRunId'] not in seen,'Reused subject');seen.add(provenance['ownerRunId']);check(provenance['domain']==domain and provenance['infrastructure']=='POSTGRESQL_AND_KAFKA' and provenance['backendProcesses']==2,'Wrong subject provenance')
@@ -100,7 +104,39 @@ def verify_trial(trial,domain,seen):
    # Exporter names are verified by CausalQA campaign verifier; find by recorded observation body.
    body=obs['data']['body'];matching=[read(p) for p in snapshots if read(p)['logicalIndex']==i and read(p)['settled']]
    check(matching and any(s['normalized']==body['state'] for s in matching),'Target observation detached from JDBC/Kafka capture')
- return record
+
+
+def observation_dependencies(value):
+ if isinstance(value,dict):
+  own={value['observation']} if isinstance(value.get('observation'),str) else set()
+  for v in value.values():own|=observation_dependencies(v)
+  return own
+ if isinstance(value,list):
+  result=set()
+  for v in value:result|=observation_dependencies(v)
+  return result
+ return set()
+def verify_reduction(root,domain,seen,jar,sha):
+ reduction=root/'reduction';summary=read(reduction/'reduction.json');check(summary['status']=='CONFIRMED_REDUCTION' and summary['verifiedSignature'] is True,'Unconfirmed reduction')
+ case=summary['originalCaseId'];suite=root/'suite';cases=read(suite/'generation.json')['cases'];logical=next(c['path'] for c in cases if c['id']==case);source=read(suite/'cases'/case/'scenario.json');policy=read(suite/'cases'/case/'policy.json')
+ manifest=read(reduction/'manifest.json');actual={str(p.relative_to(reduction)).replace('\\','/') for p in reduction.rglob('*') if p.is_file()};check(actual==set(manifest['files'])|{'manifest.json'},'Reduction inventory changed')
+ for name,record in manifest['files'].items():
+  file=reduction/name;check(not file.is_symlink() and file.stat().st_size==record['bytes'] and hashlib.sha256(file.read_bytes()).hexdigest()==record['sha256'],'Reduction file integrity changed')
+ live=0;fresh=False
+ for trial in summary['trials']:
+  path=reduction/trial['directory'];check(path.resolve().is_relative_to(reduction.resolve()),'Unsafe reduction path')
+  if trial.get('networkAdmitted') is False:
+   check(read(path/'admission.json')['networkAdmitted'] is False,'Invalid blocked admission');continue
+  count=trial['logicalOperations'];wire=read(path/'workflow.json');expected=copy.deepcopy(source);expected['steps']=expected['steps'][:count*2];check(wire==expected and read(path/'model-path.json')==logical[:count],'Reduced path is not a whole legal source prefix')
+  observations={step['id']+':recorded' for step in wire['steps']};expected_policy=copy.deepcopy(policy);expected_policy['normalization']={k:v for k,v in policy['normalization'].items() if k in observations};expected_policy['invariants']=[i for i in policy['invariants'] if observation_dependencies(i['expression'])|set(i['requiredObservations'])<=observations];check(read(path/'policy.json')==expected_policy,'Reduction changed retained policy or normalization')
+  bundle=path/'causalqa-evidence'/trial['bundleId'];verify_native_sides(path,domain,seen,logical[:count],bundle)
+  check(re.fullmatch(r'[a-f0-9-]{36}',trial['bundleId']),'Unsafe reduced bundle identity')
+  with tempfile.TemporaryDirectory(prefix='mf-reduction-gate-') as name:
+   temporary=pathlib.Path(name);shutil.copytree(bundle,temporary/trial['bundleId']);process=subprocess.run(['java','-Xmx512m','-jar',str(jar.resolve()),'gate','--id',trial['bundleId'],'--store',str(temporary)],capture_output=True,text=True,timeout=60)
+  gate=json.loads(process.stdout);comparison=read(bundle/'comparison.json');check(gate['status']==comparison['status'] and gate['signatures']==comparison['signatures'],'Reduced evidence does not independently recompute');live+=1
+  if trial['directory']=='fresh-replay':check(process.returncode==2 and comparison['complete'] and summary['signature'] in comparison['signatures'],'Fresh reduced signature not reproduced');fresh=True
+ check(live>=2 and fresh,'Missing independent reduction trial or fresh replay')
+ return dict(liveTrials=live,freshReplay=True)
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('evidence',type=pathlib.Path);p.add_argument('--causalqa-jar',type=pathlib.Path,required=True);p.add_argument('--jar-sha256',required=True);p.add_argument('--allow-partial',action='store_true');args=p.parse_args();root=args.evidence
@@ -110,5 +146,5 @@ def main():
   # Recompute the immutable target and suite semantics as well as native source facts.
   r=subprocess.run(['java','-Xmx512m','-jar',str(pathlib.Path(__file__).resolve().parents[1]/'target/modelforge.jar'),'verify','--bundle',str(trial/'campaign'),'--causalqa-jar',str(args.causalqa_jar.resolve()),'--jar-sha256',args.jar_sha256],capture_output=True,text=True,timeout=300)
   check(r.returncode==3,'Selected campaign must retain all NOT_SELECTED obligations');count+=1
- check(sorted(indices)==list(range(count)),'Missing or duplicated matrix obligation');check(args.allow_partial or count==26,'Incomplete distributed acceptance');print(json.dumps(dict(status='RAW_FACTS_RECOMPUTED',domain=summary['domain'],comparisons=count,complete=count==26,externalAuthenticityClaimed=False)))
+ check(sorted(indices)==list(range(count)),'Missing or duplicated matrix obligation');check(args.allow_partial or count==26,'Incomplete distributed acceptance');reduced=None if args.allow_partial else verify_reduction(root,summary['domain'],seen,args.causalqa_jar,args.jar_sha256);print(json.dumps(dict(status='RAW_FACTS_RECOMPUTED',domain=summary['domain'],comparisons=count,complete=count==26,externalAuthenticityClaimed=False,reduction=reduced)))
 if __name__=='__main__':main()

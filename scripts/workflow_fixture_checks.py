@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread,Lock
 import argparse,subprocess,json,uuid,hashlib,copy
 ROOT=Path(__file__).resolve().parents[1]
+CANARY='MF_TEST_ONLY_AUTH_CANARY_7c9f2b'
 def canonical(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
 def digest(value):return hashlib.sha256(canonical(value).encode()).hexdigest()
 class Subject:
@@ -16,6 +17,7 @@ class Subject:
    def reply(self,status,body):
     data=canonical(body).encode();self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
    def do_POST(self):
+    if self.headers.get('Authorization')!='Bearer '+CANARY:self.reply(401,{'error':'AUTH_HEADER_NOT_FORWARDED'});return
     if subject.mode=='ERROR':self.reply(503,{'error':'OWNED_TRANSPORT_CONTROL'});return
     length=int(self.headers.get('Content-Length','0'))
     if not 0<=length<=65536:self.reply(413,{});return
@@ -35,7 +37,7 @@ class Subject:
      if len(parts)!=2 or parts[0]!='orders' or parts[1] not in subject.orders:self.reply(404,{});return
      self.reply(200,copy.deepcopy(subject.orders[parts[1]]))
   self.server=ThreadingHTTPServer(('127.0.0.1',0),Handler);self.thread=Thread(target=self.server.serve_forever,daemon=True);self.thread.start();return self
- def environment(self,label):return {'baseUri':f'http://127.0.0.1:{self.server.server_port}','version':label}
+ def environment(self,label):return {'baseUri':f'http://127.0.0.1:{self.server.server_port}','version':label,'headers':{'Authorization':'Bearer '+CANARY}}
  def close(self):self.server.shutdown();self.server.server_close();self.thread.join(2)
 def binding(model):
  obs=lambda:{'$mf':'observation','key':'snapshot','suffix':'recorded'}
@@ -69,7 +71,8 @@ def main():
    # Explicit runtime captures must differ across the two independently owned subjects.
    first=recorded[0];bundle=out/mode/first['caseId']/'causalqa-evidence'/first['bundleId'];ra=json.loads((bundle/'baseline.json').read_text());rb=json.loads((bundle/'candidate.json').read_text());ia=next((x['data']['body'].get('id') for x in ra['observations'] if isinstance(x.get('data',{}).get('body'),dict) and 'id' in x['data']['body']),None);ib=next((x['data']['body'].get('id') for x in rb['observations'] if isinstance(x.get('data',{}).get('body'),dict) and 'id' in x['data']['body']),None)
    if mode!='transport-incomplete':assert ia and ib and ia!=ib
+   assert all(CANARY.encode() not in f.read_bytes() for f in (out/mode).rglob('*') if f.is_file()),'Environment credential leaked into campaign evidence or child logs'
    results.append({'mode':mode,'exit':code,'coverage':coverage,'capturedIdsIndependent':bool(ia and ib and ia!=ib),'campaignDigest':summary['campaignDigest']})
   finally:a.close();b.close()
- report={'schemaVersion':1,'scope':'OWNED_LOOPBACK_HTTP_WORKFLOW_CONTROLS','distributedInfrastructure':False,'causalqaJarSha256':args.jar_sha256,'results':results,'status':'VERIFIED'};(out/'checks.json').write_text(canonical(report)+'\n');print(canonical(report))
+ report={'schemaVersion':1,'scope':'OWNED_LOOPBACK_HTTP_WORKFLOW_CONTROLS','distributedInfrastructure':False,'credentialCanaryExcludedFromCampaigns':True,'causalqaJarSha256':args.jar_sha256,'results':results,'status':'VERIFIED'};(out/'checks.json').write_text(canonical(report)+'\n');print(canonical(report))
 if __name__=='__main__':main()

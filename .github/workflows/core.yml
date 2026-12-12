@@ -11,6 +11,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
+        model: [orders-live, subscriptions-live, banking-live]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -24,14 +25,14 @@ jobs:
       - run: python scripts/build.py
       - run: java -Xmx512m -jar target/modelforge.jar generate --model models/orders.json --bindings models/orders.bindings.json --out target/orders-suite
       - run: java -jar target/modelforge.jar verify --bundle target/orders-suite
-      - run: python scripts/determinism.py --out target/determinism.json
+      - run: python scripts/determinism.py --model ${{ matrix.model }} --out target/determinism.json
       - uses: actions/upload-artifact@v4
         with:
-          name: determinism-${{ matrix.os }}
+          name: determinism-${{ matrix.model }}-${{ matrix.os }}
           path: target/determinism.json
       - uses: actions/upload-artifact@v4
         with:
-          name: core-${{ matrix.os }}
+          name: core-${{ matrix.model }}-${{ matrix.os }}
           path: target/orders-suite
   browser:
     runs-on: ubuntu-latest
@@ -61,4 +62,18 @@ jobs:
         with:
           pattern: determinism-*
           path: determinism
-      - run: python -c "import json,pathlib; p=list(pathlib.Path('determinism').glob('*/determinism.json')); assert len(p)==2; assert json.loads(p[0].read_text())==json.loads(p[1].read_text()); print('ALL_360_CANONICAL_ARTIFACT_SETS_MATCH')"
+      - run: |
+          python - <<'PY'
+          import json,pathlib,collections
+          groups=collections.defaultdict(list)
+          for p in pathlib.Path('determinism').glob('*/determinism.json'):
+              d=json.loads(p.read_text()); assert len(d['checks'])==120; groups[d['checks'][0]['model']].append(d)
+          assert set(groups)=={'orders-live','subscriptions-live','banking-live'}
+          for model,reports in groups.items(): assert len(reports)==2 and reports[0]==reports[1], model
+          pathlib.Path('determinism/comparison.json').write_text(json.dumps({'status':'VERIFIED','models':3,'runsPerOS':360,'exactCanonicalArtifactSetsMatch':True}))
+          print('ALL_360_CANONICAL_ARTIFACT_SETS_MATCH')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: determinism-comparison
+          path: determinism/comparison.json

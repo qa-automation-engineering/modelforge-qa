@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Audit the complete Maven dependency inventory against OSV; errors never pass the gate."""
 import argparse
+import hashlib
 import datetime
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ from urllib.parse import quote
 def inventory(root):
     import zipfile
     packages=set()
-    for jar in [root/'lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar',root/'target/causalqa.jar']:
+    for jar in [root/'lab/target/modelforge-lab-1.0.0.jar',root/'target/causalqa.jar']:
         if not jar.is_file():raise ValueError('Missing distribution: '+jar.name)
         with zipfile.ZipFile(jar) as archive:
             for name in archive.namelist():
@@ -58,7 +59,7 @@ def audit(root):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     return {"status": "FAIL" if findings else "PASS", "scope": "Maven metadata embedded in ModelForge lab and pinned CausalQA distributions; excludes container OS, JDK and dependencies without Maven metadata", "database": "OSV",
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "revision": revision, "packages": len(packages),
+            "revision": revision, "artifacts": [{"file":str(p.relative_to(root)),"sha256":hashlib.sha256(p.read_bytes()).hexdigest()} for p in [root/"lab/target/modelforge-lab-1.0.0.jar",root/"target/causalqa.jar"]], "packages": len(packages),
             "dependencies": [{"name": name, "version": version} for name, version in packages],
             "findings": findings, "blocking": findings}
 

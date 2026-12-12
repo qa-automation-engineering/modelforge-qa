@@ -30,7 +30,7 @@ public final class Explorer {
     public record Result(String modelDigest,Options options,List<Case> cases,List<Object> quarantined,Object coverage,
                          String status,String stopReason,long transitions,Object checkpoint) {
         public Result {cases=List.copyOf(cases);quarantined=List.copyOf(quarantined);coverage=Json.freeze(coverage);}
-        public Object json(){return Json.obj("schemaVersion",1,"generatorVersion","0.2.0","rngVersion","mf-rng-v1","modelDigest",modelDigest,"options",options.canonical(),"cases",cases.stream().map(Case::json).toList(),"quarantined",quarantined,"coverage",coverage,"status",status,"stopReason",stopReason,"transitions",transitions);}
+        public Object json(){return Json.obj("schemaVersion",1,"generatorVersion","1.0.0","rngVersion","mf-rng-v1","modelDigest",modelDigest,"options",options.canonical(),"cases",cases.stream().map(Case::json).toList(),"quarantined",quarantined,"coverage",coverage,"status",status,"stopReason",stopReason,"transitions",transitions);}
     }
     private record Node(Map<String,Object> state,List<DomainModel.Transition> path,long encodedBytes) {
         Node(Map<String,Object> state,List<DomainModel.Transition> path){this(state,path,Json.canonical(Json.obj("path",path.stream().map(DomainModel.Transition::json).toList())).getBytes(java.nio.charset.StandardCharsets.UTF_8).length);}

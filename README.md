@@ -1,23 +1,60 @@
 # ModelForge QA
 
-Model-based scenario exploration for Java backend systems, with reproducible generation and CausalQA integration.
+**Model-based regression testing for Java backend systems.** Define a finite business model, generate legal operation histories, execute them through CausalQA, and retain a reproducible counterexample when a business rule fails.
 
-**Development 0.2.0. Final 1.0 acceptance is open.** Generated coverage and actual execution are separate. The dependency-free Java 21 core has 130 executed checks, including independent reference catalogs, serialized artifact tampering, six strategy semantics and owned-process resource guards.
+ModelForge finds gaps that a fixed happy-path test can miss: a repeated payment, a renewal after a state change, a duplicate event, or a retry after the database committed but the client lost the response.
+
+[Русский](README.ru.md) · [Architecture](docs/ARCHITECTURE.md) · [Connect an application](docs/CONNECTING_AN_APPLICATION.md) · [Acceptance status](docs/IMPLEMENTATION_STATUS.md) · [MIT](LICENSE)
+
+## Run locally
+
+Java 21 is required. The LOCAL-LITE distribution runs generation, verification, reports and the browser workspace without Maven, Docker or network access.
 
 ```sh
 python scripts/build.py
-java -jar target/modelforge.jar validate --model models/orders.json --bindings models/orders.bindings.json
-java -Xmx512m -jar target/modelforge.jar generate --model models/orders.json --bindings models/orders.bindings.json --out runs/orders-1
-java -jar target/modelforge.jar verify --bundle runs/orders-1
-java -jar target/modelforge.jar report --bundle runs/orders-1 --out runs/orders-1.html
+java -jar target/modelforge.jar serve --workspace runs/workspace --models models --port 18781
 ```
 
-Java 21 is required. Each output path must be new. A packaged core can run generation, verification and reporting without Maven, Docker, network access or an LLM. Live execution additionally requires an explicitly pinned CausalQA distribution and separately configured owned environments.
+Open **http://127.0.0.1:18781**. Load a model, validate it, choose a strategy and seed, and generate scenarios. Execution uses a separately selected CausalQA artifact and isolated baseline/candidate environments.
 
-Finite typed models define operations, guards, exact effects, invariants and goals. Six strategies explore bounded states and relevant histories. Exports carry concrete observed business oracles and scoped normalization; the selected CausalQA compiler checks every exported plan before network execution. Campaign ingestion independently re-gates saved evidence, verifies provenance and derives actual coverage.
+For an offline CLI run:
 
-A development fixture experiment detected a short refund in a generated CREATE → CONFIRM → CANCEL history: the model required the full captured amount, while the candidate ledger refunded one minor unit less. This is an owned HTTP-fixture proof, not the pending distributed PostgreSQL/Kafka acceptance.
+```sh
+java -jar target/modelforge.jar generate --model models/orders.json --bindings models/orders.bindings.json --out runs/orders
+java -jar target/modelforge.jar verify --bundle runs/orders
+java -jar target/modelforge.jar report --bundle runs/orders --out runs/orders.html
+```
 
-[Core contract and limits](docs/CORE.md) · [Implementation status](docs/IMPLEMENTATION_STATUS.md) · [Complete specification](docs/SPEC.md) · [MIT license](LICENSE)
+Output paths must be new. A successful generation command does not approve an application release.
 
-Three distributed-lab models are included. Their live adapters, 78-comparison acceptance campaign, full replay/minimization integration, workspace UI, hosted CI and release remain mandatory open gates. Model bounds, explicit file/output guards and adapter capabilities limit every result. No complete recall on unknown applications or performance superiority is claimed.
+## What the engine does
+
+| Stage | Result |
+| --- | --- |
+| Compile a typed finite model | Checked operations, guards, outcomes, effects and business rules |
+| Explore states and histories | Reproducible cases, explicit bounds, stop reason and planned coverage |
+| Expand bindings | Concrete CausalQA scenario, policy and model-to-observation mapping |
+| Execute and ingest | Independently re-gated evidence and separate executed/verified counters |
+| Reduce and reproduce | Legal reduced path, fresh confirmation and immutable regression entry |
+
+The six strategies are bounded systematic, stateful random, boundary values, coverage guided, risk weighted and regression seeded. A replay-validated checkpoint preserves the frontier and random-generator state. Imported models cannot select executables, credentials or network destinations.
+
+ModelForge owns model exploration and traceability. **CausalQA** owns execution, semantic comparison, invariant analysis and dependency-closed minimization. ChronosQA is not required for this workflow.
+
+## A concrete defect
+
+For an order with three minor currency units captured, the generated `CREATE → PAY → RETRY_PAY` history exposes a candidate that captures six. The independent `orders-capture-exact` rule fails; raw SQL ledger entries and Kafka/projection facts remain attached to the comparison. The same process covers short refunds, leaked reservations and duplicate event application.
+
+Examples also cover subscriptions and banking transfers. Banking uses the frozen [IncidentLab 1.0.0](https://github.com/qa-automation-engineering/qa-incidentlab/releases/tag/v1.0.0) sources unchanged, with explicit owned-lab capabilities for 100 concurrent debit requests and post-COMMIT response loss.
+
+## Verification
+
+The dependency-free Java core has 130 checks covering independent finite reference catalogs, six strategy semantics, tampered artifacts, checkpoint replay and resource/process limits under a 512 MiB heap. Additional tests cover atomic service readiness, real TCP/Unix Docker transport, browser workflows, immutable corpus replay and upstream minimization with fresh environments.
+
+The fixed distributed acceptance program requires **54 fresh matrix comparisons, 24 additional reproductions and a confirmed reduction in each of three domains**. Its independent verifier recomputes business state from SQL rows, Kafka payloads/offsets and actual transport attempts. Windows and Linux compare every canonical artifact across 20 seeds, three models and six strategies. Release evidence records the exact source revisions and artifact hashes; see the acceptance status and published release results.
+
+## Scope and limits
+
+A model and its bindings must be authored and reviewed for the application. Exploration is finite and budgeted; partial results have an unknown full denominator. Generated, executed and oracle-verified coverage are different measures. An invalid baseline, missing evidence or unfinished obligation blocks the application gate.
+
+The included concurrency and failure macros belong to the isolated acceptance lab. They do not provide universal deterministic scheduling for arbitrary JVM, database or Kafka systems. The FULL distribution includes an explicitly identified CausalQA integration build with dependency overlays, not a relabelled upstream release. Dependency and license review scopes are documented in the release evidence and [third-party notices](docs/THIRD_PARTY_NOTICES.md).

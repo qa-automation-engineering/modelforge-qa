@@ -35,7 +35,7 @@ public final class CausalBridge {
         Path dest=output.toAbsolutePath().normalize();if(Files.exists(dest,LinkOption.NOFOLLOW_LINKS))throw Json.bad("OUTPUT_EXISTS","Campaign requires a new directory");Files.createDirectories(dest);
         Json.writeNew(dest.resolve("compatibility-lock.json"),admitted);
         EvidenceFiles.copyTree(suite,dest.resolve("suite"));var records=new ArrayList<Object>();var selected=new HashSet<String>();cases.forEach(c->selected.add(Json.str(c.get("id"))));
-        Json.writeNew(dest.resolve("execution-lock.json"),Json.obj("schemaVersion",1,"causalqaJarSha256",expectedHash,"adapterVersion","0.2.0","profile",profile,"sourceRevisionVerified",false,"baselineEnvironmentDigest",baselineEnvironment==null?null:Json.digest(Json.read(baselineEnvironment)),"candidateEnvironmentDigest",candidateEnvironment==null?null:Json.digest(Json.read(candidateEnvironment))));
+        Json.writeNew(dest.resolve("execution-lock.json"),Json.obj("schemaVersion",1,"causalqaJarSha256",expectedHash,"adapterVersion","1.0.0","profile",profile,"sourceRevisionVerified",false,"baselineEnvironmentDigest",baselineEnvironment==null?null:Json.digest(Json.read(baselineEnvironment)),"candidateEnvironmentDigest",candidateEnvironment==null?null:Json.digest(Json.read(candidateEnvironment))));
         int aggregate=0;
         for(var test:all){String id=Json.str(test.get("id"));
             if(!selected.contains(id)){records.add(Json.obj("caseId",id,"execution","NOT_SELECTED"));aggregate=combine(aggregate,3);continue;}
