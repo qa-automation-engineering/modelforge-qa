@@ -1,0 +1,82 @@
+name: ModelForge verified release
+on:
+  push:
+    branches: [main]
+    paths: ['docs/RELEASE_NOTES.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: modelforge-release-1.0.0
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require accepted immutable runtime run
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/48952116033 > target-run.json
+          python -c "import json; d=json.load(open('target-run.json')); assert d['head_sha']=='1b69fafa59ec4b7aacfb0bbdaf08970ff92f7a55' and d['conclusion']=='success'"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          run-id: 48952116033
+          github-token: ${{ github.token }}
+          path: target/release-inputs/package
+      - uses: actions/download-artifact@v4
+        with:
+          name: target-and-workspace-controls
+          run-id: 48952116033
+          github-token: ${{ github.token }}
+          path: target/release-inputs/controls
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-integration-target
+          run-id: 48952116033
+          github-token: ${{ github.token }}
+          path: target/release-inputs/target
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distributed-*
+          run-id: 48952116033
+          github-token: ${{ github.token }}
+          path: target/release-inputs/distributed
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48945346800
+          github-token: ${{ github.token }}
+          path: target/release-inputs/core
+      - name: Run paired scenario-selection experiment
+        run: |
+          cp target/release-inputs/package/FULL/modelforge.jar target/modelforge.jar
+          python scripts/compare_methods.py --jar target/release-inputs/package/FULL/causalqa.jar --out target/method-comparison
+      - name: Recompute raw evidence and prepare final packages
+        run: python scripts/prepare_release.py
+      - name: Create complete draft then publish frozen release assets
+        run: |
+          gh release create v1.0.0 target/release/ModelForge-LOCAL-LITE.zip target/release/ModelForge-FULL.zip target/release/ModelForge-source.zip target/release/ModelForge-acceptance-evidence.zip target/release/SHA256SUMS target/release/release-manifest.json --target "$GITHUB_SHA" --title 'ModelForge QA 1.0.0' --notes-file docs/RELEASE_NOTES.md --draft
+          gh release edit v1.0.0 --draft=false --latest
+      - name: Verify anonymous publication and retain proof
+        run: python scripts/verify_public_release.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-verification
+          path: |
+            target/release/release-manifest.json
+            target/release/release-verification.json
+            target/release/SHA256SUMS

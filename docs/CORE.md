@@ -46,3 +46,20 @@ HTTP workflow evidence alone does not establish PostgreSQL/Kafka execution. The 
 `execute`, campaign `verify`, `ingest` and `coverage` require explicit `--causalqa-jar` and `--jar-sha256`. Workflow execution additionally requires separate `--baseline` and `--candidate` environments. Extra lab capabilities require `--compatibility-lock`. Generation reports use `report --bundle suite --out new.html`; campaign reports require the same target pin.
 
 Exit codes: 0 fulfilled command obligations; 2 confirmed target regression with complete campaign obligations; 3 incomplete/cancelled/blocked; 4 infrastructure or damaged target evidence; 64 invalid arguments/model/suite. A successful generate or generation-only verify never approves an application release.
+
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| UnsupportedClassVersionError / Java 17 | Select Java 21 explicitly and check `java -version` in the same terminal. |
+| INVALID_INPUT / exit 64 | Read the diagnostic code and JSON pointer. Validate the model and binding together; unknown keys, duplicate keys and unsupported expressions are rejected. |
+| OUTPUT_EXISTS | Choose a new output directory. Original suites and evidence are immutable. |
+| PARTIAL / exit 3 | Inspect the precise stop reason and counters. A requested maximum is not a guaranteed capacity; a hard retained-file guard can stop earlier. Preserve the partial result. |
+| Missing capability / wrong target hash | Select the intended JAR, verify its hash and use the explicit trusted compatibility contract. Do not edit a saved lock to disguise another target. |
+| INCONCLUSIVE / baseline invalid | Diagnose the baseline, required observations and process logs. A timeout or failed observation is not a passed business assertion. |
+| Regression / exit 2 | Inspect the invariant instance and retained evidence. Save the confirmed counterexample, then reproduce it in fresh owned environments. |
+| Interrupted workspace job | Restarting preserves the interrupted status. Inspect the retained job and choose a new run; a completed generation does not establish backend execution. |
+| Owned lab operation failed | Read the raw failure marker and retained service logs. Keep the failed attempt. Correct the cause and run a separately identified acceptance campaign. |
+
+Banking services bind with `server.port=0`; the lab resolves the actual listening socket of each owned process before health checks. Linux `/proc` or Windows `Get-NetTCPConnection` access is required for this lab feature. Other operating systems are explicitly unsupported for this banking adapter. This does not restrict offline generation on Java 21.

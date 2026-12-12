@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "status": "VERIFIED",
+  "scope": "EXACT_CORE_JAR_AND_BUNDLED_MODELS_NATIVE_WINDOWS_OFFLINE_CLI",
+  "timestamp": "2026-12-12T08:18:09.955139+00:00",
+  "os": "Windows-10-10.0.19045-SP0",
+  "java": "openjdk version \"21.0.13.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)",
+  "coreJarSha256": "31810d360aaa4900388bc1ca85289fd768177eb04512bbea37bd9db90b80d385",
+  "testArchiveSha256": "43e82a76fa2dfc2029e493b1594a5cd61f4f3e82c89cbbf3f14be0e56e718bc5",
+  "archiveSourceCommit": "4942bd4feaa1936ca72de5721e8c2a2ded915b83",
+  "networkProxyConfigurationRemoved": true,
+  "requiresCompiler": false,
+  "requiresMaven": false,
+  "requiresDocker": false,
+  "commands": [
+    {
+      "command": [
+        "validate",
+        "--model",
+        "models/orders.json",
+        "--bindings",
+        "models/orders.bindings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "generate",
+        "--model",
+        "models/orders.json",
+        "--bindings",
+        "models/orders.bindings.json",
+        "--out",
+        "suite"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "verify",
+        "--bundle",
+        "suite"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "report",
+        "--bundle",
+        "suite",
+        "--out",
+        "report.html"
+      ],
+      "exit": 0
+    }
+  ],
+  "inputFiles": {
+    "models/banking-live.bindings.json": "c6bed922bf57e2e087f2d6f5983c0a568ac83fa1384a0215a5a25e3c96922af6",
+    "models/banking-live.json": "2513d838702e190cb1fee217cb978353099a6f4b488b537b1b5fd28e198b6397",
+    "models/orders-live.bindings.json": "f3d3cfa14fbae3476fe854918385d15aa4f8066c175aff9467b74030ba97dc82",
+    "models/orders-live.json": "73325f123adf6d65a61a22b22a652c1580b2964007559e3fa4f2c6b06d9f6420",
+    "models/orders.bindings.json": "8227238ef54712aeb5b6357fd6a09318a5d02011ab98f26321c1e954031ca5d7",
+    "models/orders.json": "f1f0bd4311adebe5cc5c6050806c556a7f37818839f34eae25770032f09dee2b",
+    "models/subscriptions-live.bindings.json": "5600e4a7467e79697fe665681e90999d4db7f084f8b64e7a1910454e3d419fb6",
+    "models/subscriptions-live.json": "0bcb13cbc382af46f5631de4b502b4d7a9c82acb0499db3f8a346ed073b77925",
+    "schemas/bindings-v1.schema.json": "c9cccd09ee33be90c53daacd6991c90b09f9efaa75f4da94b2fc37a42c764793",
+    "schemas/domain-model-v1.schema.json": "cc632d90fe9a0bb634ca6a767dfd6490de2b72cf38cb42e3c0aa419e4e9102eb"
+  },
+  "limits": "Java core and bundled models only; distributed backend acceptance is separate Linux CI evidence."
+}
