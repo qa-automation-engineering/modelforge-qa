@@ -104,11 +104,11 @@ def verify_trial(trial,domain,seen):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('evidence',type=pathlib.Path);p.add_argument('--causalqa-jar',type=pathlib.Path,required=True);p.add_argument('--jar-sha256',required=True);p.add_argument('--allow-partial',action='store_true');args=p.parse_args();root=args.evidence
- check(hashlib.sha256(args.causalqa_jar.read_bytes()).hexdigest()==args.jar_sha256,'Target pin mismatch');summary=read(root/'matrix-summary.json');plan=read(root/'plan.json');seen=set();count=0
+ check(hashlib.sha256(args.causalqa_jar.read_bytes()).hexdigest()==args.jar_sha256,'Target pin mismatch');summary=read(root/'matrix-summary.json');plan=read(root/'plan.json');seen=set();count=0;indices=[]
  for trial in sorted(root.glob('trial-*')):
-  record=verify_trial(trial,summary['domain'],seen);index=read(trial/'selection.json')['planIndex'];check(plan[index]['variant']==read(trial/'selection.json')['variant'],'Matrix plan substitution')
+  record=verify_trial(trial,summary['domain'],seen);index=read(trial/'selection.json')['planIndex'];indices.append(index);check(plan[index]['variant']==read(trial/'selection.json')['variant'],'Matrix plan substitution')
   # Recompute the immutable target and suite semantics as well as native source facts.
   r=subprocess.run(['java','-Xmx512m','-jar',str(pathlib.Path(__file__).resolve().parents[1]/'target/modelforge.jar'),'verify','--bundle',str(trial/'campaign'),'--causalqa-jar',str(args.causalqa_jar.resolve()),'--jar-sha256',args.jar_sha256],capture_output=True,text=True,timeout=300)
   check(r.returncode==3,'Selected campaign must retain all NOT_SELECTED obligations');count+=1
- check(args.allow_partial or count==26,'Incomplete distributed acceptance');print(json.dumps(dict(status='RAW_FACTS_RECOMPUTED',domain=summary['domain'],comparisons=count,complete=count==26,externalAuthenticityClaimed=False)))
+ check(sorted(indices)==list(range(count)),'Missing or duplicated matrix obligation');check(args.allow_partial or count==26,'Incomplete distributed acceptance');print(json.dumps(dict(status='RAW_FACTS_RECOMPUTED',domain=summary['domain'],comparisons=count,complete=count==26,externalAuthenticityClaimed=False)))
 if __name__=='__main__':main()

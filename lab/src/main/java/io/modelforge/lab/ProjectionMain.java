@@ -14,7 +14,7 @@ public final class ProjectionMain {
         var config=Json.map(Json.read(Path.of(args[0])));var database=new Database(Json.str(config.get("jdbcUrl")),Json.str(config.get("user")),Json.str(config.get("password")));String topic=Json.str(config.get("topic")),variant=Json.str(config.get("variant"));
         try(var consumer=Broker.consumer(Json.str(config.get("bootstrap")),"projector-"+config.get("ownerRunId"))){
             var partition=new TopicPartition(topic,0);consumer.assign(List.of(partition));consumer.seekToBeginning(List.of(partition));consumer.position(partition);
-            Json.writeNew(Path.of(Json.str(config.get("readyFile"))),Json.obj("kind","projection","ownerRunId",config.get("ownerRunId"),"assignedTopic",topic));
+            ReadyMarker.publish(Path.of(Json.str(config.get("readyFile"))),Json.obj("kind","projection","ownerRunId",config.get("ownerRunId"),"assignedTopic",topic));
             while(!Thread.currentThread().isInterrupted())for(var record:consumer.poll(Duration.ofMillis(100))){
                 var payload=Json.map(Json.parse(record.value()));UUID id=UUID.fromString(Json.str(payload.get("eventId")));var aggregate=Json.map(payload.get("aggregate"));
                 try(var c=database.open()){

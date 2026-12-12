@@ -41,7 +41,7 @@ jobs:
       - run: mvn -B -DskipTests install
       - run: mvn -B -f target/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
       - run: mvn -B -f docker-transport/pom.xml -DskipTests install
-      - run: mvn -B -f lab/pom.xml -DskipTests package
+      - run: mvn -B -f lab/pom.xml package
       - name: First fresh clean comparison
         run: set +e; java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/smoke-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }} --limit 1; code=$?; test "$code" -eq 3
       - name: Independently recompute raw facts and target decisions

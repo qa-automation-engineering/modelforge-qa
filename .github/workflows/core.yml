@@ -1,5 +1,9 @@
 name: ModelForge core verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main, acceptance-candidate]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

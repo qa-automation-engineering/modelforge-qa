@@ -28,7 +28,7 @@ public final class GatewayMain {
                 var command=Json.map(Json.parse(new String(bytes,StandardCharsets.UTF_8)));var reply=mutate(database,domain,variant,command);respond(exchange,reply.status(),reply.body());
             }catch(IllegalArgumentException ex){respond(exchange,400,Json.obj("error","INVALID_REQUEST"));}catch(Exception ex){System.err.println("TRANSACTION_FAILED "+ex.getClass().getSimpleName());respond(exchange,500,Json.obj("error","TRANSACTION_FAILED"));}
         });
-        server.start();Json.writeNew(Path.of(Json.str(config.get("readyFile"))),Json.obj("port",server.getAddress().getPort(),"kind","gateway","ownerRunId",config.get("ownerRunId")));
+        server.start();ReadyMarker.publish(Path.of(Json.str(config.get("readyFile"))),Json.obj("port",server.getAddress().getPort(),"kind","gateway","ownerRunId",config.get("ownerRunId")));
         Runtime.getRuntime().addShutdownHook(new Thread(()->{server.stop(0);publisher.shutdownNow();executor.shutdownNow();producer.close(java.time.Duration.ofSeconds(1));}));new CountDownLatch(1).await();
     }
     private record Reply(int status,Object body){}

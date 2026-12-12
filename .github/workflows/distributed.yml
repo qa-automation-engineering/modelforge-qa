@@ -1,7 +1,7 @@
 name: ModelForge distributed acceptance
 on:
   push:
-    branches: [main, development-completion]
+    branches: [main, acceptance-candidate]
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,7 +74,7 @@ jobs:
       - run: mvn -B -DskipTests install
       - run: mvn -B -f target/incidentlab/pom.xml -pl banking-transfer-service,banking-projection-service -am -DskipTests package
       - run: mvn -B -f docker-transport/pom.xml -DskipTests install
-      - run: mvn -B -f lab/pom.xml -DskipTests package
+      - run: mvn -B -f lab/pom.xml package
       - name: Fresh distributed matrix and reproductions
         run: java -Xmx768m -jar lab/target/modelforge-lab-0.2.0-SNAPSHOT.jar --root . --out target/distributed-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }}
       - name: Independently recompute raw facts and target decisions
