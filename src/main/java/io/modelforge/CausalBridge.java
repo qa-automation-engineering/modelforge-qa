@@ -60,7 +60,7 @@ public final class CausalBridge {
         if(!"COMPLETE_WITHIN_BOUNDS".equals(generation.get("status")))aggregate=combine(aggregate,3);
         Object index=Json.obj("schemaVersion",2,"kind","MODEL_FORGE_CAMPAIGN","modelDigest",generation.get("modelDigest"),"suiteManifestDigest",Json.digest(Json.read(suite.resolve("manifest.json"))),"targetProfile",profile,"causalqaJarSha256",expectedHash,"candidate",variant,"results",records,"exit",aggregate);
         Json.writeNew(dest.resolve("execution-index.json"),index);EvidenceFiles.seal(dest,"campaign-v2");
-        Object reconciled=CampaignVerifier.verify(dest,jar,expectedHash);System.out.println(Json.canonical(reconciled));return (int)Json.integer(Json.at(reconciled,"/exit"));
+        Object reconciled=CampaignVerifier.verify(dest,jar,expectedHash,Duration.ofNanos(Math.max(0,deadline-System.nanoTime())));System.out.println(Json.canonical(reconciled));return (int)Json.integer(Json.at(reconciled,"/exit"));
     }
     static int combine(int a,int b){if(a==4||b==4)return 4;if(a==3||b==3)return 3;if(a==2||b==2)return 2;return 0;}
 }

@@ -10,9 +10,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class CampaignVerifier {
     private CampaignVerifier(){}
     public static Object verify(Path campaign,Path executable,String expectedHash)throws IOException{
-        try{return verified(campaign,executable,expectedHash);}catch(IllegalArgumentException ex){throw new IOException("CAMPAIGN_EVIDENCE_INVALID: "+ex.getMessage(),ex);}
+        return verify(campaign,executable,expectedHash,Duration.ofMinutes(10));
     }
-    private static Object verified(Path campaign,Path executable,String expectedHash)throws IOException{
+    public static Object verify(Path campaign,Path executable,String expectedHash,Duration budget)throws IOException{
+        if(budget.isNegative()||budget.isZero())throw new IOException("Campaign verification budget exhausted");
+        try{return verified(campaign,executable,expectedHash,System.nanoTime()+budget.toNanos());}catch(IllegalArgumentException ex){throw new IOException("CAMPAIGN_EVIDENCE_INVALID: "+ex.getMessage(),ex);}
+    }
+    private static Object verified(Path campaign,Path executable,String expectedHash,long deadline)throws IOException{
         campaign=campaign.toAbsolutePath().normalize();String campaignDigest=EvidenceFiles.verify(campaign,"campaign-v2");Path jar=CausalBridge.pin(executable,expectedHash),suite=campaign.resolve("suite");Main.verify(suite);
         var generation=Json.map(Json.read(suite.resolve("generation.json")));var binding=Json.map(Json.read(suite.resolve("bindings.json")));var index=Json.map(Json.read(campaign.resolve("execution-index.json")));var lock=Json.map(Json.read(campaign.resolve("execution-lock.json")));
         Json.keys(index,"schemaVersion","kind","modelDigest","suiteManifestDigest","targetProfile","causalqaJarSha256","candidate","results","exit");
@@ -22,7 +26,7 @@ public final class CampaignVerifier {
         else CompatibilityLock.admit(admitted,expectedHash,binding);
         var tests=Json.list(generation.get("cases")).stream().map(Json::map).toList();var records=Json.list(Json.need(index,"results"));if(records.size()!=tests.size())throw Json.bad("CAMPAIGN_CASES","Every generated case requires an explicit execution record");
         var runs=new HashSet<String>();var bundles=new HashSet<String>();var summaries=new ArrayList<Object>();var transitions=new TreeSet<String>();var goals=new TreeSet<String>();var invariants=new TreeSet<String>();
-        int executed=0,verified=0,exit=0;long deadline=System.nanoTime()+Duration.ofMinutes(10).toNanos();String profile=Json.str(binding.get("targetProfile"));
+        int executed=0,verified=0,exit=0;String profile=Json.str(binding.get("targetProfile"));
         for(int i=0;i<tests.size();i++){
             var test=tests.get(i);var record=Json.map(records.get(i));String caseId=Json.str(Json.need(test,"id")),execution=Json.str(Json.need(record,"execution"));if(!caseId.equals(record.get("caseId")))throw Json.bad("CAMPAIGN_CASES","Cases missing, reordered or substituted");
             if(!execution.equals("RECORDED")){

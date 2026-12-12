@@ -1,0 +1,191 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "modelId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modelDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "targetProfile": {
+      "enum": [
+        "fixture-v1",
+        "workflow-v2"
+      ]
+    },
+    "fixture": {
+      "enum": [
+        "orders",
+        "subscriptions"
+      ]
+    },
+    "operations": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/operation"
+      }
+    },
+    "oracles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/oracle"
+      }
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "modelId",
+    "modelDigest",
+    "targetProfile",
+    "operations",
+    "oracles",
+    "requiredCapabilities"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qa-automation-engineering.github.io/modelforge-qa/schemas/bindings-v1.schema.json",
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+              },
+              "template": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "key",
+              "template"
+            ]
+          }
+        },
+        "captures": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+              }
+            },
+            "required": [
+              "step",
+              "field"
+            ]
+          }
+        },
+        "normalization": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+              },
+              "suffix": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "argument": {},
+                    "candidate": {}
+                  },
+                  "required": [
+                    "path",
+                    "mode"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "step",
+              "suffix",
+              "rules"
+            ]
+          }
+        }
+      },
+      "required": [
+        "steps",
+        "captures",
+        "normalization"
+      ]
+    },
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operationBindings": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,99}$"
+          }
+        },
+        "expression": {
+          "type": "object"
+        },
+        "requiredObservations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {}
+        }
+      },
+      "required": [
+        "operationBindings",
+        "expression",
+        "requiredObservations"
+      ]
+    }
+  }
+}

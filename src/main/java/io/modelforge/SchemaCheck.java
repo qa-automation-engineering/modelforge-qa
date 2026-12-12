@@ -18,6 +18,9 @@ public final class SchemaCheck {
         }}}
         var errors=new ArrayList<Error>();new Validator(schema).check(schema,value,"",0,errors);return List.copyOf(errors);
     }
+    public static List<Error> binding(Object value){
+        try(InputStream input=SchemaCheck.class.getResourceAsStream("/schemas/bindings-v1.schema.json")){if(input==null)throw new IllegalStateException("Bundled binding schema unavailable");Object schema=Json.parse(new String(input.readNBytes(Json.MAX_BYTES),StandardCharsets.UTF_8));var errors=new ArrayList<Error>();new Validator(schema).check(schema,value,"",0,errors);return List.copyOf(errors);}catch(IOException ex){throw new IllegalStateException("Binding schema cannot be read",ex);}
+    }
     private static final class Validator {
         final Object root;int work;
         Validator(Object root){this.root=root;}

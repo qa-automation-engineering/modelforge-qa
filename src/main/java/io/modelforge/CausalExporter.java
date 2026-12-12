@@ -11,11 +11,13 @@ public final class CausalExporter {
     public final String digest;
     public CausalExporter(DomainModel model,Object value){
         this.model=model;binding=Json.map(Json.copy(value));
+        var structural=SchemaCheck.binding(binding);if(!structural.isEmpty())throw Json.bad("BINDING_SCHEMA",Json.canonical(structural.stream().map(SchemaCheck.Error::json).toList()));
         Json.keys(binding,"schemaVersion","modelId","modelDigest","targetProfile","fixture","operations","oracles","requiredCapabilities");
         if(Json.integer(Json.need(binding,"schemaVersion"))!=1||!model.id.equals(binding.get("modelId"))||!model.digest.equals(binding.get("modelDigest")))throw Json.bad("BINDING_IDENTITY","Model ID/digest mismatch");
         profile=Json.str(Json.need(binding,"targetProfile"));if(!Set.of("fixture-v1","workflow-v2").contains(profile))throw Json.bad("BINDING_PROFILE",profile);
         if(profile.equals("fixture-v1")&&!Set.of("orders","subscriptions").contains(Json.str(Json.need(binding,"fixture"))))throw Json.bad("BINDING_FIXTURE","Unsupported owned fixture");
         var operations=Json.map(Json.need(binding,"operations"));var oracles=Json.map(Json.need(binding,"oracles"));
+        var expectedOperations=new HashSet<String>();model.operations.forEach(o->expectedOperations.add(o.bindingId()));var expectedOracles=new HashSet<String>();model.properties.forEach(p->expectedOracles.add(p.binding()));if(!expectedOperations.equals(operations.keySet())||!expectedOracles.equals(oracles.keySet()))throw Json.bad("BINDING_IDS","Missing or extra operation/oracle bindings");
         for(var operation:model.operations){
             var spec=Json.map(Json.need(operations,operation.bindingId()));Json.keys(spec,"steps","captures","normalization");
             var steps=Json.list(Json.need(spec,"steps"));if(steps.isEmpty()||steps.size()>20)throw Json.bad("BINDING_LIMIT","Expected 1..20 template steps");
