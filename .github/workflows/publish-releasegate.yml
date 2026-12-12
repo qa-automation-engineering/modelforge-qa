@@ -1,0 +1,74 @@
+name: Publish verified ReleaseGate release
+on:
+  push:
+    branches: [releasegate-integration]
+    paths: ['.github/workflows/publish-releasegate.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: releasegate-v1.0.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Require successful final acceptance for the reviewed workflow
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/48980583298 > final-run.json
+          python -c "import json; d=json.load(open('final-run.json')); assert d['head_sha']=='7f74ba15dea26f39a8ba6b52c450bb9236c5d197' and d['conclusion']=='success'"
+      - uses: actions/download-artifact@v4
+        with:
+          name: releasegate-final-acceptance
+          run-id: 48980583298
+          github-token: ${{ github.token }}
+          path: accepted
+      - name: Verify the exact distribution and package its evidence
+        run: |
+          (cd accepted/delivered/package && sha256sum --check SHA256SUMS)
+          python - <<'PY'
+          import hashlib, json, pathlib, shutil, zipfile
+          root=pathlib.Path('accepted')
+          package=root/'delivered/package/ReleaseGate.zip'
+          assert hashlib.sha256(package.read_bytes()).hexdigest()=='c52ab51e58922aaf0e7a2d6d06233ea0d9cbef357d4ee4aff40399303312f580'
+          evidence=root/'final/results'
+          result=json.loads((evidence/'run.json').read_text())
+          assert result['status']=='PASSED' and set(result['profiles'])=={'incidentlab','orderflow','loadtrace'}
+          assert all(profile['status']=='PASSED' for profile in result['profiles'].values())
+          manifest=json.loads((evidence/'evidence-manifest.json').read_text())
+          files={p.relative_to(evidence).as_posix(): p for p in evidence.rglob('*') if p.is_file()}
+          assert set(files)==set(manifest['files'])|{'evidence-manifest.json'}
+          dist=pathlib.Path('distribution'); dist.mkdir()
+          shutil.copyfile(package,dist/'ReleaseGate.zip')
+          with zipfile.ZipFile(dist/'ReleaseGate-evidence.zip','w',compression=zipfile.ZIP_DEFLATED) as archive:
+              for name,path in sorted(files.items()):
+                  if name in manifest['files']:
+                      metadata=manifest['files'][name]
+                      assert path.stat().st_size==metadata['bytes'] and hashlib.sha256(path.read_bytes()).hexdigest()==metadata['sha256']
+                  archive.write(path,name)
+          (dist/'SHA256SUMS').write_text(''.join(
+              f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n'
+              for path in sorted(dist.glob('*.zip'))
+          ))
+          PY
+      - name: Publish ReleaseGate without changing the default ModelForge release
+        run: |
+          gh release create releasegate-v1.0.0 \
+            distribution/ReleaseGate.zip distribution/ReleaseGate-evidence.zip distribution/SHA256SUMS \
+            --target 4e5c6e83aa3f720ab786976b0e73a2fa6df6bfac \
+            --title 'ReleaseGate 1.0.0' --notes-file releasegate/RELEASE_NOTES.md --draft --latest=false
+          gh release edit releasegate-v1.0.0 --draft=false --latest=false
+      - name: Verify anonymous delivery
+        run: |
+          mkdir public-download
+          base='https://github.com/qa-automation-engineering/modelforge-qa/releases/download/releasegate-v1.0.0'
+          for file in ReleaseGate.zip ReleaseGate-evidence.zip SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+              --max-time 60 "$base/$file" --output "public-download/$file"
+          done
+          cmp distribution/SHA256SUMS public-download/SHA256SUMS
+          (cd public-download && sha256sum --check SHA256SUMS)
