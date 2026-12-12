@@ -41,7 +41,7 @@ HTTP workflow evidence alone does not establish PostgreSQL/Kafka execution. The 
 
 ## Commands currently implemented
 
-`validate`, `explain`, `generate`, `export`, `resume`, `execute`, `ingest`, `coverage`, `verify`, `report`.
+`version`, `validate`, `explain`, `generate`, `export`, `resume`, `execute`, `ingest`, `coverage`, `verify`, `report`, `serve`, `remember`, `reproduce`.
 
 `execute`, campaign `verify`, `ingest` and `coverage` require explicit `--causalqa-jar` and `--jar-sha256`. Workflow execution additionally requires separate `--baseline` and `--candidate` environments. Extra lab capabilities require `--compatibility-lock`. Generation reports use `report --bundle suite --out new.html`; campaign reports require the same target pin.
 

@@ -113,9 +113,14 @@ jobs:
         run: java -Xmx768m -jar lab/target/modelforge-lab-1.0.0.jar --root . --out target/distributed-${{ matrix.domain }} --causalqa target/causalqa.jar --incident target/incidentlab --domain ${{ matrix.domain }}
       - name: Independently recompute raw facts and target decisions
         run: python scripts/verify_lab.py target/distributed-${{ matrix.domain }} --causalqa-jar target/causalqa.jar --jar-sha256 ${{ env.CAUSALQA_SHA256 }}
+      - uses: actions/download-artifact@v4
+        if: matrix.domain == 'orders'
+        with:
+          name: target-and-workspace-controls
+          path: target/controls
       - name: Verify clean FULL distribution
         if: matrix.domain == 'orders'
-        run: python scripts/package.py --out target/release-package --full
+        run: python scripts/package.py --out target/release-package --full --conformance-dir target/controls/conformance
       - uses: actions/upload-artifact@v4
         if: matrix.domain == 'orders' && success()
         with:

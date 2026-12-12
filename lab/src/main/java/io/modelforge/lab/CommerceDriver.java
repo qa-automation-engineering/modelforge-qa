@@ -23,7 +23,7 @@ final class CommerceDriver implements DomainDriver {
         String operation=switch(logical){case "RETRY_PAY","INVALID_PAY"->"PAY";case "RETRY_RENEW","INVALID_RENEW"->"RENEW";case "RETRY_CANCEL"->"CANCEL";default->logical;};
         if(!Set.of("CREATE","PAY","ACTIVATE","RENEW","CHANGE_PLAN","SUSPEND","RESTORE","CANCEL").contains(operation))throw Json.bad("LAB_OPERATION","Unsupported commerce capability");
         var arguments=new TreeMap<>(parameters);boolean negative=logical.startsWith("INVALID_");if(negative)arguments.put("declaredAmount",-1);
-        Object body=Json.obj("operation",operation,"parameters",arguments,"requestKey",negative?"invalid-"+operation.toLowerCase(Locale.ROOT):operation.toLowerCase(Locale.ROOT)+"-0");
+        Object body=Json.obj("operation",operation,"parameters",arguments,"requestKey",negative?"invalid-"+operation.toLowerCase(Locale.ROOT):operation.toLowerCase(Locale.ROOT).replace('_','-')+"-0");
         var request=HttpRequest.newBuilder(subject.endpoint("/api/operations")).timeout(Duration.ofSeconds(3)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(Json.canonical(body),StandardCharsets.UTF_8)).build();
         var response=http.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));int status=response.statusCode();
         if(negative&&status!=422||!negative&&!Set.of(200,201).contains(status))throw new IllegalStateException("Unexpected real subject business status "+status);
