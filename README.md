@@ -1,10 +1,30 @@
-# ModelForge QA
+# ReleaseGate
+
+**Backend release verification: business rules, data consistency and performance.**
+
+ReleaseGate runs a baseline and candidate in isolated environments, compares HTTP responses, PostgreSQL state and Kafka events, applies k6 performance checks and produces a release decision with an offline report.
+
+[Русский](README.ru.md) · [User guide and quick start](https://github.com/qa-automation-engineering/modelforge-qa/tree/releasegate-integration/releasegate) · [Download ReleaseGate 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/releasegate-v1.0.0)
+
+## Components
+
+| Component | Responsibility |
+| --- | --- |
+| ReleaseGate | Workspace, CLI, isolated environments and release decision |
+| ModelForge QA | Scenario generation from business models |
+| CausalQA | Execution, version comparison, failure reduction and replay |
+| OrderFlow and IncidentLab | Applications for distributed-workflow verification |
+| LoadTrace QA and k6 | Latency, error measurement and threshold checks |
+
+Running ReleaseGate requires Linux or WSL2, Java 21, Python 3.12+, Maven and Docker Compose. See the [user guide](https://github.com/qa-automation-engineering/modelforge-qa/tree/releasegate-integration/releasegate) for installation and runnable examples.
+
+## ModelForge QA — scenario engine
 
 **Model-based regression testing for Java backend systems.** Define a finite business model, generate legal operation histories, execute them through CausalQA, and retain a reproducible counterexample when a business rule fails.
 
 ModelForge finds gaps that a fixed happy-path test can miss: a repeated payment, a renewal after a state change, a duplicate event, or a retry after the database committed but the client lost the response.
 
-[Download 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0) · [Русский](README.ru.md) · [Model reference](docs/MODEL_REFERENCE.md) · [Connect an application](docs/CONNECTING_AN_APPLICATION.md) · [Verification](docs/VERIFICATION.md) · [MIT](LICENSE)
+[Download ModelForge 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0) · [Русский](README.ru.md) · [Model reference](docs/MODEL_REFERENCE.md) · [Connect an application](docs/CONNECTING_AN_APPLICATION.md) · [Verification](docs/VERIFICATION.md) · [MIT](LICENSE)
 
 ## Run locally
 
@@ -39,7 +59,7 @@ Output paths must be new. A successful generation command does not approve an ap
 
 The six strategies are bounded systematic, stateful random, boundary values, coverage guided, risk weighted and regression seeded. A replay-validated checkpoint preserves the frontier and random-generator state. Imported models cannot select executables, credentials or network destinations.
 
-ModelForge owns model exploration and traceability. **CausalQA** owns execution, semantic comparison, invariant analysis and dependency-closed minimization. ChronosQA is not required for this workflow.
+ModelForge owns model exploration and traceability. **CausalQA** owns execution, semantic comparison, invariant analysis and dependency-closed minimization.
 
 ## A concrete defect
 
