@@ -6,4 +6,4 @@ The release assembler uses the accepted CI binaries. Subsequent documentation, n
 
 The final publication gate is recorded in [verification/publication/v1.0.0.json](https://github.com/qa-automation-engineering/modelforge-qa/blob/main/verification/publication/v1.0.0.json). A complete public release has `PUBLICATION_VERIFIED` there: anonymous asset checksums, the uploaded source archive versus the published tag, and a clean extracted offline run. This post-publication proof follows the frozen release tag and does not change its binaries.
 
-See the [twenty-criterion verification table](VERIFICATION.md) and [release notes](RELEASE_NOTES.md). Historical failed attempts, corrected causes and source snapshots remain in the development history. There is no external independent human reviewer or blind defect custodian; no external certification or general reliability percentage is claimed.
+See the [twenty-criterion verification table](VERIFICATION.md) and [release notes](RELEASE_NOTES.md). There is no external independent human reviewer or blind defect custodian; no external certification or general reliability percentage is claimed.
