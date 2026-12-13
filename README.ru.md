@@ -1,10 +1,30 @@
-# ModelForge QA
+# ReleaseGate
+
+**Проверка Java-бэкенда перед выпуском: бизнес-правила, согласованность данных и производительность.**
+
+ReleaseGate запускает эталонную и новую версии в изолированных средах, сравнивает HTTP-ответы, PostgreSQL и события Kafka, выполняет нагрузочные проверки k6 и формирует решение о выпуске с автономным отчётом.
+
+[English](README.md) · [Руководство и запуск](https://github.com/qa-automation-engineering/modelforge-qa/blob/releasegate-integration/releasegate/README_RU.md) · [Скачать ReleaseGate 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/releasegate-v1.0.0)
+
+## Состав системы
+
+| Компонент | Назначение |
+| --- | --- |
+| ReleaseGate | Интерфейс, CLI, изолированные окружения и итоговое решение |
+| ModelForge QA | Генерация сценариев по бизнес-модели |
+| CausalQA | Исполнение, сравнение версий, сокращение и повтор сбоя |
+| OrderFlow и IncidentLab | Приложения для проверки распределённых процессов |
+| LoadTrace QA и k6 | Измерение задержек, ошибок и проверка порогов |
+
+Для запуска ReleaseGate нужны Linux или WSL2, Java 21, Python 3.12+, Maven и Docker Compose. Полная инструкция и проверенные примеры находятся в [руководстве](https://github.com/qa-automation-engineering/modelforge-qa/blob/releasegate-integration/releasegate/README_RU.md).
+
+## ModelForge QA — движок сценариев
 
 **Генерация регрессионных сценариев по бизнес-модели для Java backend-систем.** Инструмент исследует допустимые последовательности операций, экспортирует их в CausalQA и сохраняет подтверждённый сценарий воспроизведения найденного дефекта.
 
 Он помогает проверять комбинации, которые легко пропустить в фиксированном happy path: повтор платежа, продление подписки после смены состояния, дублирование события и повтор запроса после COMMIT при потере ответа клиентом.
 
-[Скачать 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0) · [Проверки](docs/VERIFICATION.md) · [Формат модели](docs/MODEL_REFERENCE.md)
+[Скачать ModelForge 1.0.0](https://github.com/qa-automation-engineering/modelforge-qa/releases/tag/v1.0.0) · [Проверки](docs/VERIFICATION.md) · [Формат модели](docs/MODEL_REFERENCE.md)
 
 ## Запуск
 
@@ -35,4 +55,4 @@ java -jar target/modelforge.jar serve --workspace runs/workspace --models models
 
 Модель и bindings нужно подготовить для конкретного приложения. Частичная генерация не означает исчерпывающего покрытия. Сгенерированные, исполненные и подтверждённые бизнес-проверками сценарии учитываются раздельно. Некорректный baseline, неполное исполнение или повреждённые доказательства блокируют gate.
 
-[Подключение приложения](docs/CONNECTING_AN_APPLICATION.md) · [Архитектура](docs/ARCHITECTURE.md) · [Статус приёмки](docs/IMPLEMENTATION_STATUS.md) · [Лицензия MIT](LICENSE)
+[Подключение приложения](docs/CONNECTING_AN_APPLICATION.md) · [Архитектура](docs/ARCHITECTURE.md) · [Лицензия MIT](LICENSE)
